@@ -400,6 +400,16 @@ class LatexEditor(TextEditor):
     def edit_mode(self) -> str:
         return self._edit_mode
 
+    def flush_pending_visual_source(self) -> None:
+        """Flush Visual before checking if canonical Source has unsaved changes."""
+        if self._edit_mode != "visual":
+            return
+        flush_window = getattr(self._visual_editor, "flush_pending_source_change", None)
+        if callable(flush_window):
+            flush_window()
+        else:
+            self._visual_editor.flush_pending_source()
+
     def set_edit_mode(self, mode: str) -> None:
         self._shortcut_popup.hide()
         requested = "visual" if str(mode).strip().lower() == "visual" else "source"

@@ -1,0 +1,76 @@
+\documentclass[a4paper]{article}
+
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{minted}
+\usepackage{multirow}
+\usepackage{float}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{todonotes}
+\usepackage{forest}
+\usepackage{xstring}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{xparse}
+\usepackage{natbib}
+\usepackage{adjustbox}
+\usepackage[active,tightpage]{preview}
+
+\PreviewBorder=4pt
+
+\usetikzlibrary{graphs,graphdrawing,arrows.meta,positioning,calc,fit,shapes.geometric}
+\usegdlibrary{layered}
+
+% for external graphviz
+\input{/nd_language_ai_project/src/nd_language_ai/formal/computer/programming/tex/latex/code_clips/external_graphviz.tex}
+
+% for tags
+\input{/nd_language_ai_project/src/nd_language_ai/formal/computer/programming/tex/latex/part/control_sequence/kind/semtag/semtag.tex}
+
+% for links
+\input{/nd_language_ai_project/src/nd_language_ai/formal/computer/programming/tex/latex/code_clips/seehere.tex}
+
+% for nested lists and sections
+\input{/nd_language_ai_project/src/nd_language_ai/formal/computer/programming/tex/latex/code_clips/deep_structure.tex}
+
+\title{}
+\date{}
+\author{Mohammad Rahmani}
+
+\begin{document}
+   \maketitle
+
+   \begin{preview}
+      \section*{2026-11-04 --- Protection against unsaved text loss}
+
+      Corrected a critical Visual editing serialization defect: writing
+      into a block initially parsed as blank previously left its stale
+      \texttt{blank} metadata intact, causing the serializer to omit the
+      newly entered text from the LaTeX source.
+
+      \begin{itemize}
+         \item Serialize the live contents of formerly empty blocks instead
+               of blindly returning an empty string.
+         \item Flush pending Visual edits before autosave and before
+               comparing the in-memory document to external disk changes.
+         \item Never reload an external file over a modified editor buffer.
+         \item Reject atomic autosave commits when the destination changed
+               since Mind Mirror last observed it.
+         \item Save the first and latest rejected source snapshots privately
+               under \texttt{\string~/.local/share/nd\_mind\_mirror/recovery/conflicts}.
+         \item Block manual saves over unexpected external changes and
+               show a recoverable error instead of losing unsaved text.
+         \item Added regression tests for Persian typing into an empty
+               document section, live editor conflicts, recovery snapshots,
+               and guarded background autosaves.
+      \end{itemize}
+
+      The corrections are loaded when Mind Mirror is next started; the
+      existing running process is intentionally not terminated so its
+      current editor memory remains available for investigation.
+   \end{preview}
+
+   \bibliographystyle{plainnat}
+   \bibliography{/nd_shared_research/bibliography/bibliography.bib}
+\end{document}

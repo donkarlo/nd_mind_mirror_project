@@ -23,6 +23,9 @@ from PySide6.QtWidgets import (
     QSplitter,
 )
 
+from nd_mind_mirror.ui.window.main.autosave.document_conflict_recovery_store import (
+    DocumentConflictRecoveryStore,
+)
 from nd_mind_mirror.ui.window.main.temporary_latex_document_controller import (
     TemporaryLatexDocumentController,
 )
@@ -90,6 +93,8 @@ class MainWindow(Window):
             "preview/enabled", True, type=bool
         )
         self._file_signatures: dict[Path, tuple[int, int]] = {}
+        self._document_conflict_recovery = DocumentConflictRecoveryStore()
+        self._external_conflict_signatures: dict[Path, tuple[int, int]] = {}
         self._preview_dependency_signatures: dict[Path, tuple[int, int] | None] = {}
         self._graphic_dependency_resolver = GraphicDependencyResolver()
         self._graphic_update_event_signature: tuple[int, int] | None = None
@@ -917,6 +922,22 @@ class MainWindow(Window):
                     )
                 return False
 
+        canonical = Path(path).expanduser().resolve(strict=False)
+        known_signature = self._file_signatures.get(canonical)
+        disk_signature = self._file_signature(canonical)
+        if known_signature is not None and disk_signature != known_signature:
+            recovered = self._document_conflict_recovery.preserve(
+                canonical, content, "save_blocked_by_external_change"
+            )
+            message = (
+                f"Save blocked: {canonical.name} changed outside Mind Mirror. "
+                f"Your unsaved edits are in {recovered}."
+            )
+            self.statusBar().showMessage(message, 10000)
+            if show_error:
+                QMessageBox.warning(self, "External edit conflict", message)
+            return False
+
         try:
             self._document.save(
                 path,
@@ -1043,15 +1064,28 @@ class MainWindow(Window):
                 self._file_signatures[path] = signature
                 continue
 
-            editor_content = (
-                self._editor_panel.content_for_path(path)
-            )
+            # Visual typing is debounced; flush it before comparing against disk.
+            modified = self._editor_panel.is_path_modified(path)
+            editor_content = self._editor_panel.content_for_path(path)
 
             if editor_content != content:
-                self._editor_panel.replace_content_from_disk(
-                    path,
-                    content,
-                )
+                if modified:
+                    recovered = self._document_conflict_recovery.preserve(
+                        path, editor_content or "", "external_change_during_edit"
+                    )
+                    if self._external_conflict_signatures.get(path) != signature:
+                        self.statusBar().showMessage(
+                            f"External change blocked for {path.name}. "
+                            f"Unsaved edits preserved at {recovered}.",
+                            10000,
+                        )
+                        self._external_conflict_signatures[path] = signature
+                    # Do not acknowledge the external signature: autosave must
+                    # still reject writes based on the original disk version.
+                    continue
+                if not self._editor_panel.replace_content_from_disk(path, content):
+                    continue
+                self._external_conflict_signatures.pop(path, None)
 
                 if path.resolve() == self._app_settings.latex_shortcuts_file_path.resolve():
                     self._editor_panel.apply_settings(
@@ -1885,11 +1919,17 @@ class MainWindow(Window):
                 changed_content = self._load_editor_file(changed_path)
             except (OSError, ValueError):
                 continue
-            self._editor_panel.replace_content_from_disk(
-                changed_path,
-                changed_content,
-            )
-            self._remember_file_signature(changed_path)
+            if self._editor_panel.is_path_modified(changed_path):
+                current_content = self._editor_panel.content_for_path(changed_path)
+                if current_content is not None:
+                    self._document_conflict_recovery.preserve(
+                        changed_path,
+                        current_content,
+                        "reference_rewrite_during_edit",
+                    )
+                continue
+            if self._editor_panel.replace_content_from_disk(changed_path, changed_content):
+                self._remember_file_signature(changed_path)
 
         if changed_references:
             self.statusBar().showMessage(

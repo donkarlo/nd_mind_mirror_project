@@ -775,7 +775,9 @@ class LatexVisualEditor(QTextEdit):
             elif meta.kind == "raw":
                 body_lines.append(meta.raw)
             elif meta.kind == "blank":
-                body_lines.append("")
+                # A formerly empty source line may now contain newly typed text.
+                # The original block metadata is not rewritten by QTextEdit.
+                body_lines.append(self._serialize_inline_block(block))
             else:
                 body_lines.append(self._serialize_inline_block(block))
             block = block.next()
@@ -1270,6 +1272,12 @@ class LatexVisualEditor(QTextEdit):
         self._apply_direction_to_block(self.textCursor().block())
         self._update_emit_interval()
         self._emit_timer.start()
+
+    def flush_pending_source(self) -> None:
+        """Serialize a pending Visual edit before a save or disk reconciliation."""
+        if self._emit_timer.isActive() and not self._loading:
+            self._emit_timer.stop()
+            self._emit_serialized_source()
 
     def _emit_serialized_source(self) -> None:
         if self._loading or not self._has_loaded_source:

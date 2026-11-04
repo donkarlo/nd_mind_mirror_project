@@ -110,7 +110,34 @@ class EnhancedMainWindow(BaseEnhancedMainWindow):
             self._editor_panel,
             protected_path=self._app_settings.latex_shortcuts_file_path,
             on_written=self._remember_autosave_write,
+            known_signature=self._file_signatures.get,
+            disk_signature=self._file_signature,
+            on_rejected=self._on_document_autosave_rejected,
             parent=self,
+        )
+
+    def _on_document_autosave_rejected(
+        self, path: Path, temporary: Path | None, reason: str
+    ) -> None:
+        """Keep rejected Source bytes and visibly report why autosave failed."""
+        if temporary is not None and temporary.is_file():
+            recovered = self._document_conflict_recovery.preserve_staged(
+                path, temporary, reason
+            )
+        else:
+            content = self._editor_panel.content_for_path(path)
+            if content is None:
+                self.statusBar().showMessage(
+                    f"Autosave failed for {path.name}: {reason}", 10000
+                )
+                return
+            recovered = self._document_conflict_recovery.preserve(
+                path, content, reason
+            )
+        self.statusBar().showMessage(
+            f"Autosave blocked for {path.name}: {reason}. "
+            f"Unsaved text preserved at {recovered}.",
+            10000,
         )
 
     def _set_preview_enabled(self, enabled: bool, refresh: bool = True) -> None:
@@ -269,11 +296,27 @@ class EnhancedMainWindow(BaseEnhancedMainWindow):
             disk_content = self._load_editor_file(source_path)
         except (OSError, ValueError):
             return
+        if self._editor_panel.is_path_modified(source_path):
+            # The iPad may rewrite an open TikZ source while Visual typing is
+            # still pending; never acknowledge the new disk revision here.
+            current_content = self._editor_panel.content_for_path(source_path)
+            if current_content != disk_content:
+                recovered = self._document_conflict_recovery.preserve(
+                    source_path,
+                    current_content or "",
+                    "ipad_change_during_edit",
+                )
+                self.statusBar().showMessage(
+                    f"iPad update conflicted with unsaved edits in "
+                    f"{source_path.name}. Recovered source: {recovered}.",
+                    10000,
+                )
+                return
         if current_content != disk_content:
-            self._editor_panel.replace_content_from_disk(
-                source_path,
-                disk_content,
-            )
+            if not self._editor_panel.replace_content_from_disk(
+                source_path, disk_content
+            ):
+                return
         self._remember_file_signature(source_path)
 
     def _replace_navigator_context_controller(self) -> None:

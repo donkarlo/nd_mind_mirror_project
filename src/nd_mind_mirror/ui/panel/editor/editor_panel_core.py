@@ -895,6 +895,19 @@ class EditorPanel(Panel):
 
         return editor.toPlainText()
 
+    def is_path_modified(self, path: str | Path) -> bool:
+        """Return whether an open editor has uncommitted changes."""
+        index = self._index_for_path(Path(path).expanduser().resolve())
+        if index < 0:
+            return False
+        editor = self._tabs.widget(index)
+        if not isinstance(editor, TextEditor):
+            return False
+        flush = getattr(editor, "flush_pending_visual_source", None)
+        if callable(flush):
+            flush()
+        return editor.document().isModified()
+
     def replace_content_from_disk(
         self,
         path: str | Path,
@@ -912,6 +925,10 @@ class EditorPanel(Panel):
 
         editor = self._tabs.widget(index)
         if not isinstance(editor, TextEditor):
+            return False
+
+        # Never discard an unsaved buffer in response to a filesystem event.
+        if editor.document().isModified():
             return False
 
         cursor = editor.textCursor()
@@ -1009,11 +1026,12 @@ class EditorPanel(Panel):
         self,
     ) -> bool:
         editor = self.current_editor()
-
-        return bool(
-            editor
-            and editor.document().isModified()
-        )
+        if editor is None:
+            return False
+        flush = getattr(editor, "flush_pending_visual_source", None)
+        if callable(flush):
+            flush()
+        return editor.document().isModified()
 
     def _index_for_path(
         self,

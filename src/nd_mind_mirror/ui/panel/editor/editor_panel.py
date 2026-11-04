@@ -399,6 +399,9 @@ class EditorPanel(EditorPanelCore):
         for editor, path in list(self._paths.items()):
             if not isinstance(editor, TextEditor):
                 continue
+            flush = getattr(editor, "flush_pending_visual_source", None)
+            if callable(flush):
+                flush()
             if not editor.document().isModified():
                 continue
 
