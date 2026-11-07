@@ -71,6 +71,30 @@ class LargeLatexEditor(IncrementalLargeLatexEditor):
 
         super().set_edit_mode(requested)
 
+    def apply_history_source(
+        self, source: str, location: tuple[int, int]
+    ) -> None:
+        """Restore canonical history without replacing only the visible Source window."""
+        canonical = str(source)
+        if not self._source_buffer.replace_source_incrementally(canonical):
+            return
+
+        position = self._source_buffer.full_position_for_location(*location)
+        self._source_buffer.select_around_position(position)
+        self._change_generation += 1
+        self._canonical_modified = True
+        self._source_materialization_stale = False
+        if self._source_buffer.is_windowed:
+            self._load_visible_window(canonical_modified=True)
+        else:
+            self._load_complete_source(canonical_modified=True)
+
+        self._visual_dirty = True
+        if self._edit_mode == "visual":
+            self._refresh_visual_projection()
+        self.content_changed.emit(canonical)
+        self.modification_changed.emit(True)
+
     def apply_structural_source(self, source: str, line_number: int) -> None:
         """Apply a Structure drag/drop rewrite to the complete canonical buffer."""
         canonical_source = str(source)

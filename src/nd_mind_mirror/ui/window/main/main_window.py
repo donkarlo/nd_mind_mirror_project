@@ -26,6 +26,9 @@ from PySide6.QtWidgets import (
 from nd_mind_mirror.ui.window.main.autosave.document_conflict_recovery_store import (
     DocumentConflictRecoveryStore,
 )
+from nd_mind_mirror.ui.window.main.autosave.file_content_baseline_tracker import (
+    FileContentBaselineTracker,
+)
 from nd_mind_mirror.ui.window.main.temporary_latex_document_controller import (
     TemporaryLatexDocumentController,
 )
@@ -93,6 +96,7 @@ class MainWindow(Window):
             "preview/enabled", True, type=bool
         )
         self._file_signatures: dict[Path, tuple[int, int]] = {}
+        self._file_content_baselines = FileContentBaselineTracker()
         self._document_conflict_recovery = DocumentConflictRecoveryStore()
         self._external_conflict_signatures: dict[Path, tuple[int, int]] = {}
         self._preview_dependency_signatures: dict[Path, tuple[int, int] | None] = {}
@@ -925,7 +929,11 @@ class MainWindow(Window):
         canonical = Path(path).expanduser().resolve(strict=False)
         known_signature = self._file_signatures.get(canonical)
         disk_signature = self._file_signature(canonical)
-        if known_signature is not None and disk_signature != known_signature:
+        if (
+            known_signature is not None
+            and disk_signature != known_signature
+            and not self._disk_matches_known_content(canonical)
+        ):
             recovered = self._document_conflict_recovery.preserve(
                 canonical, content, "save_blocked_by_external_change"
             )
@@ -1055,7 +1063,7 @@ class MainWindow(Window):
                 self._file_signatures[path] = signature
                 continue
 
-            if signature == known:
+            if signature == known or self._disk_matches_known_content(path):
                 continue
 
             try:
@@ -1097,7 +1105,7 @@ class MainWindow(Window):
                     3500,
                 )
 
-            self._file_signatures[path] = signature
+            self._remember_file_signature(path)
 
         self._sync_preview_dependency_changes()
 
@@ -1250,6 +1258,14 @@ class MainWindow(Window):
         signature = self._file_signature(file_path)
         if signature is not None:
             self._file_signatures[file_path] = signature
+            self._file_content_baselines.remember(file_path)
+
+    def _disk_matches_known_content(self, path: Path) -> bool:
+        """Acknowledge Dropbox timestamp updates without hiding real external edits."""
+        if not self._file_content_baselines.matches(path):
+            return False
+        self._remember_file_signature(path)
+        return True
 
     def _format_current_document(
         self,

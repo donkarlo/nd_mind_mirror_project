@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+import filecmp
 import os
 from pathlib import Path
 
@@ -19,12 +20,14 @@ class ExistingFileDocumentAutosaveController(LowSyncDocumentAutosaveController):
         *args,
         known_signature: Callable[[Path], tuple[int, int] | None] | None = None,
         disk_signature: Callable[[Path], tuple[int, int] | None] | None = None,
+        disk_matches_known_content: Callable[[Path], bool] | None = None,
         on_rejected: Callable[[Path, Path | None, str], None] | None = None,
         **kwargs,
     ) -> None:
         super().__init__(*args, **kwargs)
         self._known_signature = known_signature
         self._disk_signature = disk_signature
+        self._disk_matches_known_content = disk_matches_known_content
         self._on_rejected = on_rejected
 
     def _reject_snapshot(
@@ -72,10 +75,20 @@ class ExistingFileDocumentAutosaveController(LowSyncDocumentAutosaveController):
             known = self._known_signature(destination)
             current = self._disk_signature(destination)
             if known is not None and current != known:
-                self._reject_snapshot(
-                    destination, temporary, "external_change_before_autosave"
-                )
-                return
+                if filecmp.cmp(destination, temporary, shallow=False):
+                    # The external writer already stored these exact bytes.
+                    self._remove_temp(temporary)
+                    self._on_written(destination)
+                    self._editor_panel.mark_saved(destination)
+                    return
+                if not (
+                    self._disk_matches_known_content is not None
+                    and self._disk_matches_known_content(destination)
+                ):
+                    self._reject_snapshot(
+                        destination, temporary, "external_change_before_autosave"
+                    )
+                    return
         try:
             os.replace(temporary, destination)
         except OSError as exc:

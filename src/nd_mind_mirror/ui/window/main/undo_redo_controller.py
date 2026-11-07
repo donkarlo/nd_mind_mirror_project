@@ -6,7 +6,11 @@ import weakref
 
 from PySide6.QtCore import QEvent, QObject, Qt
 from PySide6.QtGui import QAction, QKeyEvent, QTextCursor
-from PySide6.QtWidgets import QApplication, QMenu, QWidget
+from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QWidget
+
+from nd_mind_mirror.ui.window.main.autosave.document_undo_recovery_store import (
+    DocumentUndoRecoveryStore,
+)
 
 from nd_mind_mirror.ui.editor.base.text_editor import TextEditor
 from nd_mind_mirror.ui.editor.latex.latex_editor import LatexEditor
@@ -17,6 +21,7 @@ class UndoRedoController(QObject):
     """Keep independent source snapshots so Ctrl+Z/Ctrl+Y survive Qt undo-stack resets."""
 
     _MAX_HISTORY_STEPS = 120
+    _DESTRUCTIVE_UNDO_THRESHOLD_CHARS = 256
 
     def __init__(self, parent=None) -> None:
         """Install application-level key/context routing and initialize histories lazily."""
@@ -24,6 +29,7 @@ class UndoRedoController(QObject):
         self._histories: dict[int, dict[str, object]] = {}
         self._bound_editors: dict[int, weakref.ReferenceType] = {}
         self._applying: set[int] = set()
+        self._undo_recovery = DocumentUndoRecoveryStore()
 
         application = QApplication.instance()
         if application is not None:
@@ -182,20 +188,112 @@ class UndoRedoController(QObject):
         if not isinstance(undo, list) or not isinstance(redo, list):
             return
 
-        if command == "redo":
-            if not redo:
-                return
-            target = str(redo.pop())
-            undo.append(current)
-            self._trim_history(undo)
-        else:
-            if not undo:
-                return
-            target = str(undo.pop())
-            redo.append(current)
-            self._trim_history(redo)
+        stack = redo if command == "redo" else undo
+        if not stack:
+            if command == "undo":
+                self._undo_preexisting_native_edit(canonical, history)
+            return
+        target = str(stack[-1])
+        if not self._allow_destructive_change(canonical, current, target):
+            return
 
+        stack.pop()
+        opposite = undo if command == "redo" else redo
+        opposite.append(current)
+        self._trim_history(opposite)
         self._apply_text(canonical, target)
+
+    def _undo_preexisting_native_edit(
+        self, editor: TextEditor, history: dict[str, object]
+    ) -> None:
+        """Adopt Qt history if an editor was first bound after a text edit."""
+        original = editor.toPlainText()
+        if len(original) >= self._DESTRUCTIVE_UNDO_THRESHOLD_CHARS:
+            try:
+                self._undo_recovery.preserve(
+                    getattr(editor, "source_path", None), original
+                )
+            except OSError:
+                return
+        identity = id(editor)
+        self._applying.add(identity)
+        try:
+            for _ in range(50):
+                if not editor.document().isUndoAvailable():
+                    break
+                editor.undo()
+                changed = editor.toPlainText()
+                if changed != original:
+                    history["current"] = changed
+                    redo = history["redo"]
+                    if isinstance(redo, list):
+                        redo.append(original)
+                        self._trim_history(redo)
+                    break
+        finally:
+            self._applying.discard(identity)
+
+    @staticmethod
+    def _snapshot(editor: TextEditor) -> tuple[int, int, int]:
+        """Remember visible cursor and scrollbar positions."""
+        return (
+            int(editor.textCursor().position()),
+            int(editor.verticalScrollBar().value()),
+            int(editor.horizontalScrollBar().value()),
+        )
+
+    @staticmethod
+    def _restore_if_top_jump(
+        editor: TextEditor, snapshot: tuple[int, int, int]
+    ) -> None:
+        """Restore a previous nonzero cursor only after a spurious top jump."""
+        position, vertical, horizontal = snapshot
+        if editor.textCursor().position() != 0 or position == 0:
+            return
+        cursor = editor.textCursor()
+        cursor.setPosition(min(position, max(editor.document().characterCount() - 1, 0)))
+        editor.setTextCursor(cursor)
+        editor.verticalScrollBar().setValue(vertical)
+        editor.horizontalScrollBar().setValue(horizontal)
+
+    def _allow_destructive_change(
+        self, editor: TextEditor, current: str, target: str
+    ) -> bool:
+        """Ask before removing a large span, and preserve exact text before applying."""
+        prefix = 0
+        limit = min(len(current), len(target))
+        while prefix < limit and current[prefix] == target[prefix]:
+            prefix += 1
+        suffix = 0
+        while (
+            suffix < limit - prefix
+            and current[len(current) - suffix - 1] == target[len(target) - suffix - 1]
+        ):
+            suffix += 1
+        removed = len(current) - prefix - suffix
+        if removed < self._DESTRUCTIVE_UNDO_THRESHOLD_CHARS:
+            return True
+        choice = QMessageBox.question(
+            editor,
+            "Confirm large Undo/Redo",
+            f"This action would remove {removed:,} characters.\n"
+            "A recovery copy will be stored before the change. Continue?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if choice != QMessageBox.StandardButton.Yes:
+            return False
+        try:
+            self._undo_recovery.preserve(
+                getattr(editor, "source_path", None), current
+            )
+        except OSError as exc:
+            QMessageBox.critical(
+                editor, "Undo recovery failed",
+                f"The document was not changed because a safe copy could not be saved:\n{exc}",
+            )
+            return False
+        return True
 
     def _flush_pending_visual_edit(
         self,
@@ -229,12 +327,16 @@ class UndoRedoController(QObject):
 
         self._applying.add(identity)
         try:
-            cursor = QTextCursor(editor.document())
-            cursor.beginEditBlock()
-            cursor.select(QTextCursor.SelectionType.Document)
-            cursor.insertText(target)
-            cursor.endEditBlock()
-            editor.document().setModified(True)
+            apply_canonical = getattr(editor, "apply_history_source", None)
+            if callable(apply_canonical):
+                apply_canonical(target, source_location or (1, 1))
+            else:
+                cursor = QTextCursor(editor.document())
+                cursor.beginEditBlock()
+                cursor.select(QTextCursor.SelectionType.Document)
+                cursor.insertText(target)
+                cursor.endEditBlock()
+                editor.document().setModified(True)
             history["current"] = target
 
             if isinstance(editor, LatexEditor):
@@ -288,7 +390,7 @@ class UndoRedoController(QObject):
         first = menu.actions()[0] if menu.actions() else None
 
         undo_action = QAction("Undo", menu)
-        undo_action.setEnabled(bool(undo))
+        undo_action.setEnabled(bool(undo) or canonical.document().isUndoAvailable())
         undo_action.triggered.connect(
             lambda _checked=False, item=view: self._run_command(item, "undo")
         )

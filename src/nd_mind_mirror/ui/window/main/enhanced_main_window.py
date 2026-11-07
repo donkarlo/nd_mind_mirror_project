@@ -112,6 +112,7 @@ class EnhancedMainWindow(BaseEnhancedMainWindow):
             on_written=self._remember_autosave_write,
             known_signature=self._file_signatures.get,
             disk_signature=self._file_signature,
+            disk_matches_known_content=self._disk_matches_known_content,
             on_rejected=self._on_document_autosave_rejected,
             parent=self,
         )
@@ -194,6 +195,7 @@ class EnhancedMainWindow(BaseEnhancedMainWindow):
         if newly_missing:
             for path in newly_missing:
                 self._file_signatures.pop(path, None)
+                self._file_content_baselines.forget(path)
             refresh = getattr(
                 self,
                 "_navigator_filesystem_model_refresh_controller",

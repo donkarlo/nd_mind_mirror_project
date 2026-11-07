@@ -1,0 +1,78 @@
+\documentclass[a4paper]{article}
+
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{minted}
+\usepackage{multirow}
+\usepackage{float}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{todonotes}
+\usepackage{forest}
+\usepackage{xstring}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{xparse}
+\usepackage{natbib}
+\usepackage{adjustbox}
+\usepackage[active,tightpage]{preview}
+
+\PreviewBorder=4pt
+
+\usetikzlibrary{graphs,graphdrawing,arrows.meta,positioning,calc,fit,shapes.geometric}
+\usegdlibrary{layered}
+
+% for external graphviz
+\input{/nd_language_ai_project/src/nd_language_ai/formal/computer/programming/tex/latex/code_clips/external_graphviz.tex}
+
+% for tags
+\input{/nd_language_ai_project/src/nd_language_ai/formal/computer/programming/tex/latex/part/control_sequence/kind/semtag/semtag.tex}
+
+% for links
+\input{/nd_language_ai_project/src/nd_language_ai/formal/computer/programming/tex/latex/code_clips/seehere.tex}
+
+% for nested lists and sections
+\input{/nd_language_ai_project/src/nd_language_ai/formal/computer/programming/tex/latex/code_clips/deep_structure.tex}
+
+\title{}
+\date{}
+\author{Mohammad Rahmani}
+
+\begin{document}
+   \maketitle
+
+   \begin{preview}
+      \section*{2026-11-07 --- Safe Undo and autosave conflict handling}
+
+      Fixed canonical Source corruption in large virtualized LaTeX documents:
+      semantic Undo and Redo now change the entire canonical chunk buffer,
+      never paste an entire document into the small visible source window.
+
+      \begin{itemize}
+         \item Preserve the correct canonical content and window position
+               across Undo and Redo for large memoir and diary files.
+         \item Require explicit confirmation before a history operation
+               removes 256 or more characters, and store a compressed
+               pre-change recovery copy outside the synced repository.
+         \item Restore semantic Undo from the existing native editor history
+               when a view was first registered after typing; context menu
+               Undo uses the same fallback.
+         \item Compare file contents to the last acknowledged on-disk
+               baseline so Dropbox timestamp-only updates do not incorrectly
+               block background or manual saves.
+         \item Treat a staged autosave identical to the current disk file as
+               successful without overwriting it, while still preserving
+               genuine external-change conflicts.
+         \item Add regression tests for canonical large-document Undo and
+               Redo, metadata-only synchronization, real edit conflicts,
+               and identical-content autosave acknowledgments.
+      \end{itemize}
+
+      The existing running application is left open to preserve any unsaved
+      editor state. These code corrections take effect on the next launch.
+
+   \end{preview}
+
+   \bibliographystyle{plainnat}
+   \bibliography{/nd_shared_research/bibliography/bibliography.bib}
+\end{document}

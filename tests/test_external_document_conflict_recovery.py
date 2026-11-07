@@ -74,6 +74,12 @@ class StubWindow:
     def _file_signature(self, path):
         return self.signature
 
+    def _disk_matches_known_content(self, path):
+        return False
+
+    def _remember_file_signature(self, path):
+        self._file_signatures[path] = self.signature
+
     def _load_editor_file(self, path):
         return path.read_text(encoding="utf-8")
 
@@ -197,3 +203,31 @@ def test_visual_pending_persian_typing_is_flushed_before_autosave():
         assert "اولین روز دبستان" in editor.serialized_source()
     finally:
         editor.close()
+
+
+def test_autosave_accepts_bytes_already_written_externally(tmp_path):
+    path = tmp_path / "diary.tex"
+    content = "\u062e\u0627\u0637\u0631\u0627\u062a \u062f\u0628\u0633\u062a\u0627\u0646"
+    path.write_text(content, encoding="utf-8")
+    stage = tmp_path / "snapshot.tmp"
+    stage.write_text(content, encoding="utf-8")
+    panel = StubEditorPanel(path, content, modified=True)
+    saved = []
+    controller = ExistingFileDocumentAutosaveController(
+        panel,
+        protected_path=None,
+        on_written=saved.append,
+        known_signature=lambda _: (1, 1),
+        disk_signature=lambda _: (2, 2),
+    )
+    try:
+        controller._pending_paths.add(path)
+        controller._pending_destinations[path] = path
+        controller._on_write_finished(str(path), 3, True, "", str(stage))
+    finally:
+        controller.shutdown()
+
+    assert saved == [path]
+    assert panel.saved
+    assert not stage.exists()
+    assert path.read_text(encoding="utf-8") == content

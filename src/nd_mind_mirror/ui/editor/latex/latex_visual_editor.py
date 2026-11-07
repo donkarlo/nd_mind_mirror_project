@@ -1320,22 +1320,31 @@ class LatexVisualEditor(QTextEdit):
     def _apply_direction_to_block(self, block) -> None:
         if not block.isValid():
             return
+        fmt = block.blockFormat()
+        rtl = self._block_should_be_rtl(block)
+        direction = (
+            Qt.LayoutDirection.RightToLeft
+            if rtl
+            else Qt.LayoutDirection.LeftToRight
+        )
+        alignment = (
+            (Qt.AlignmentFlag.AlignRight if rtl else Qt.AlignmentFlag.AlignLeft)
+            | Qt.AlignmentFlag.AlignAbsolute
+        )
+        # QTextCursor.setBlockFormat emits contentsChanged even if the format
+        # is identical. Avoid an extra document change, spell-check schedule,
+        # and invisible Undo step on every Visual keystroke.
+        if fmt.layoutDirection() == direction and fmt.alignment() == alignment:
+            return
+
         document = self.document()
         was_modified = document.isModified()
         was_loading = self._loading
         self._loading = True
         try:
-            cursor = QTextCursor(block)
-            fmt = block.blockFormat()
-            rtl = self._block_should_be_rtl(block)
-            fmt.setLayoutDirection(
-                Qt.LayoutDirection.RightToLeft if rtl else Qt.LayoutDirection.LeftToRight
-            )
-            fmt.setAlignment(
-                (Qt.AlignmentFlag.AlignRight if rtl else Qt.AlignmentFlag.AlignLeft)
-                | Qt.AlignmentFlag.AlignAbsolute
-            )
-            cursor.setBlockFormat(fmt)
+            fmt.setLayoutDirection(direction)
+            fmt.setAlignment(alignment)
+            QTextCursor(block).setBlockFormat(fmt)
             document.setModified(was_modified)
         finally:
             self._loading = was_loading
