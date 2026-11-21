@@ -1,0 +1,44 @@
+\documentclass[a4paper]{article}
+
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{minted}
+\usepackage{multirow}
+\usepackage{float}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{todonotes}
+\usepackage{forest}
+\usepackage{xstring}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{xparse}
+\usepackage{natbib}
+\usepackage{adjustbox}
+\usepackage[active,tightpage]{preview}
+
+\PreviewBorder=4pt
+
+\usetikzlibrary{graphs,graphdrawing,arrows.meta,positioning,calc,fit,shapes.geometric}
+\usegdlibrary{layered}
+
+\title{Stable YAML Source Repaints}
+\date{2026-11-20}
+\author{Mohammad Rahmani}
+
+\begin{document}
+   \maketitle
+
+   \begin{preview}
+      \section{Problem}
+      Opening YAML source files could coincide with native source-editor
+      segmentation faults during text repaint.
+
+      \section{Fix}
+      YAML source editors now retain Qt's native paragraph layout instead of
+      rewriting rich-text line height, direction, and indentation for every
+      block. This avoids rebuilding rich document layout while the source view
+      paints during startup. The redundant dirty-range invalidation was also
+      removed from the shared source editor.
+   \end{preview}
+\end{document}

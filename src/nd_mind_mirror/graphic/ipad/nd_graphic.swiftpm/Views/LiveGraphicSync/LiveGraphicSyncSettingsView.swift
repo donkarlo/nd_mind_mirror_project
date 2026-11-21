@@ -10,6 +10,10 @@ struct LiveGraphicSyncSettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var updateRateHz: Double
     @State private var minimumIdleSeconds: Double
+    @AppStorage("graphic.canvas.margin.top") private var canvasMarginTop = 0.0
+    @AppStorage("graphic.canvas.margin.bottom") private var canvasMarginBottom = 0.0
+    @AppStorage("graphic.canvas.margin.left") private var canvasMarginLeft = 0.0
+    @AppStorage("graphic.canvas.margin.right") private var canvasMarginRight = 0.0
 
     init(
         settingsStore: LiveGraphicSyncSettingsStore,
@@ -56,6 +60,17 @@ struct LiveGraphicSyncSettingsView: View {
                         .foregroundStyle(.secondary)
                 }
 
+                Section("Gray drawing workspace") {
+                    canvasMarginControl("Top", value: $canvasMarginTop)
+                    canvasMarginControl("Bottom", value: $canvasMarginBottom)
+                    canvasMarginControl("Left", value: $canvasMarginLeft)
+                    canvasMarginControl("Right", value: $canvasMarginRight)
+
+                    Text("Adds non-drawing gray space around the white page. Increase the bottom margin to move the page up and leave room for your hand.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+
                 Section("Live Ubuntu update") {
                     HStack {
                         Text("Update rate")
@@ -94,5 +109,21 @@ struct LiveGraphicSyncSettingsView: View {
             }
         }
         .interactiveDismissDisabled()
+    }
+
+    private func canvasMarginControl(
+        _ title: String,
+        value: Binding<Double>
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(title)
+                Spacer()
+                Text("\(Int(value.wrappedValue.rounded())) pt")
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+            Slider(value: value, in: 0...600, step: 10)
+        }
     }
 }

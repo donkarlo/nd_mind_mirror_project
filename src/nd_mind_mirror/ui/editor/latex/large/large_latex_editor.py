@@ -174,23 +174,13 @@ class LargeLatexEditor(IncrementalLargeLatexEditor):
         chars_added: int,
     ) -> None:
         """Update the canonical buffer and mark real character edits as typing."""
-        is_character_edit = (
-            not self._source_window_loading
-            and (
-                int(chars_removed) != 0
-                or int(chars_added) != 0
-            )
-            and not self._visible_change_is_presentation_only(
-                chars_removed,
-                chars_added,
-            )
-        )
+        previous_generation = self._change_generation
         super()._synchronize_visible_change(
             position,
             chars_removed,
             chars_added,
         )
-        if is_character_edit:
+        if self._change_generation != previous_generation:
             self._typing_burst_controller.note_activity()
 
     def _maybe_shift_source_window(self, value: int) -> None:

@@ -43,7 +43,7 @@ class EditorPanel(EditorPanelCore):
     def apply_settings(self, app_settings) -> None:
         super().apply_settings(app_settings)
         for editor in list(self._paths):
-            if isinstance(editor, TextEditor):
+            if isinstance(editor, (TextEditor, YamlEditor)):
                 self._apply_cursor_preferences(editor)
 
     def set_bookmarks(self, data: dict | None) -> None:
@@ -128,7 +128,7 @@ class EditorPanel(EditorPanelCore):
             if select:
                 self._tabs.setCurrentIndex(existing)
                 editor = self._tabs.widget(existing)
-                if isinstance(editor, TextEditor):
+                if isinstance(editor, (TextEditor, YamlEditor)):
                     editor.setFocus()
             return True
 
@@ -232,7 +232,7 @@ class EditorPanel(EditorPanelCore):
         """Cancel deferred state work before the editor is destroyed."""
         if 0 <= int(index) < self._tabs.count():
             editor = self._tabs.widget(int(index))
-            if isinstance(editor, TextEditor):
+            if isinstance(editor, (TextEditor, YamlEditor)):
                 self._view_state_coordinator.cancel_editor(editor)
         super().close_tab(index)
 
@@ -397,7 +397,7 @@ class EditorPanel(EditorPanelCore):
     ) -> list[tuple[Path, int, tuple[str, ...]]]:
         result: list[tuple[Path, int, tuple[str, ...]]] = []
         for editor, path in list(self._paths.items()):
-            if not isinstance(editor, TextEditor):
+            if not isinstance(editor, (TextEditor, YamlEditor)):
                 continue
             flush = getattr(editor, "flush_pending_visual_source", None)
             if callable(flush):
@@ -435,7 +435,7 @@ class EditorPanel(EditorPanelCore):
         if index < 0:
             return False
         editor = self._tabs.widget(index)
-        if not isinstance(editor, TextEditor):
+        if not isinstance(editor, (TextEditor, YamlEditor)):
             return False
 
         current_revision = getattr(editor, "autosave_revision", None)

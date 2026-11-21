@@ -1,0 +1,45 @@
+\\documentclass[a4paper]{article}
+
+\\usepackage{graphicx}
+\\usepackage{amsmath,amssymb}
+\\usepackage{minted}
+\\usepackage{multirow}
+\\usepackage{float}
+\\usepackage{algorithm}
+\\usepackage{algpseudocode}
+\\usepackage{todonotes}
+\\usepackage{forest}
+\\usepackage{xstring}
+\\usepackage{xcolor}
+\\usepackage[most]{tcolorbox}
+\\usepackage{xparse}
+\\usepackage{natbib}
+\\usepackage{adjustbox}
+\\usepackage[active,tightpage]{preview}
+
+\\PreviewBorder=4pt
+
+\\usetikzlibrary{graphs,graphdrawing,arrows.meta,positioning,calc,fit,shapes.geometric}
+\\usegdlibrary{layered}
+
+\\title{YAML Painting Crash and Visual Caret Restoration}
+\\date{2026-11-21}
+\\author{Mohammad Rahmani}
+
+\\begin{document}
+\\maketitle
+
+\\begin{preview}
+\\section*{YAML source editor}
+YAML documents now use \\texttt{QPlainTextEdit}, so they no longer enter the rich \\texttt{QTextEdit} paint and block-layout path implicated by repeated native segmentation-fault traces. The YAML editor retains syntax highlighting, line numbers, search highlighting, saved-state tracking, configured indentation, formatting, tab view state, cursor appearance, and Undo/Redo integration.
+
+\\section*{Large Visual document caret}
+Windowed Visual source reloads now capture and restore the active selection when the reloaded window still contains it. This prevents delayed window recentering from moving the caret back to \\texttt{\\textbackslash maketitle} while typing in a large diary.
+
+\\section*{Verification}
+Opened the real \\texttt{german.yaml} through the editor panel with the persistent line-number integration enabled, then exercised cursor navigation and search highlighting. The editor loaded as \\texttt{YamlEditor} and remained responsive. A separate reproduction using the diary source confirmed that typing stays at the intended source location after a window reload.
+\\end{preview}
+
+\\bibliographystyle{plainnat}
+\\bibliography{/nd_shared_research/bibliography/bibliography.bib}
+\\end{document}

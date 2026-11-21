@@ -1,0 +1,46 @@
+\documentclass[a4paper]{article}
+
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{minted}
+\usepackage{multirow}
+\usepackage{float}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{todonotes}
+\usepackage{forest}
+\usepackage{xstring}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{xparse}
+\usepackage{natbib}
+\usepackage{adjustbox}
+\usepackage[active,tightpage]{preview}
+
+\PreviewBorder=4pt
+
+\usetikzlibrary{graphs,graphdrawing,arrows.meta,positioning,calc,fit,shapes.geometric}
+\usegdlibrary{layered}
+
+\title{Graphic Replacement and Visual Justification}
+\date{2026-11-18}
+\author{Mohammad Rahmani}
+
+\begin{document}
+   \maketitle
+
+   \begin{preview}
+      \section{Problem}
+      Replacing a raster image while keeping its filename could leave a
+      same-named editable sidecar with the previous image. The iPad could then
+      display that old background. In Visual mode, typing could also replace
+      full paragraph justification with directional alignment.
+
+      \section{Fix}
+      Mind Mirror now records the paired raster identity and reconciles stale
+      sidecars against the current image, including same-sized replacements.
+      The old background is retained in the sidecar as a recoverable
+      superseded snapshot, and editable drawing data is preserved. Visual
+      paragraphs and list items retain full justification while editing.
+   \end{preview}
+\end{document}

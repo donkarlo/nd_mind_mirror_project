@@ -54,6 +54,26 @@ class LatexSourceBuffer:
     def window_end(self) -> int:
         return int(self._char_offsets[self._window_last_chunk])
 
+    def text_range(self, start: int, length: int) -> str:
+        """Read a small canonical range without materializing the full source."""
+        first = max(0, min(int(start), self.total_length))
+        end = min(first + max(int(length), 0), self.total_length)
+        if end <= first:
+            return ""
+
+        pieces: list[str] = []
+        position = first
+        chunk_index = self._chunk_index_for_position(position)
+        while position < end and chunk_index < len(self._chunks):
+            chunk = self._chunks[chunk_index]
+            local_start = position - self._char_offsets[chunk_index]
+            count = min(end - position, len(chunk) - local_start)
+            if count > 0:
+                pieces.append(chunk[local_start:local_start + count])
+                position += count
+            chunk_index += 1
+        return "".join(pieces)
+
     @property
     def window_text(self) -> str:
         return "".join(

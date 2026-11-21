@@ -39,6 +39,12 @@ SAFE_APPLICATION = (
 LOGICAL_LINE_NUMBERS = (
     ROOT / "src/nd_mind_mirror/ui/window/main/logical_line_number_overlay.py"
 ).read_text(encoding="utf-8")
+EDITOR_PANEL = (
+    ROOT / "src/nd_mind_mirror/ui/panel/editor/editor_panel.py"
+).read_text(encoding="utf-8")
+PERSISTENT_EDITOR_VISUALS = (
+    ROOT / "src/nd_mind_mirror/ui/window/main/persistent_editor_visuals.py"
+).read_text(encoding="utf-8")
 
 
 def test_source_cursor_does_not_update_hidden_visual_cursor() -> None:
@@ -130,3 +136,21 @@ def test_hidden_source_suspends_line_numbers_and_bookmark_relocation() -> None:
     assert "def set_active(self, active: bool)" in LOGICAL_LINE_NUMBERS
     assert "self._disconnect_updates()" in LOGICAL_LINE_NUMBERS
     assert "self._editor.textChanged.disconnect(self._refresh)" in LOGICAL_LINE_NUMBERS
+
+
+def test_yaml_and_yml_files_share_the_deferred_source_gutter() -> None:
+    assert 'file_path.suffix.lower() in {".yaml", ".yml"}' in EDITOR_PANEL
+    assert "editor = YamlEditor(" in EDITOR_PANEL
+    assert "cls._attach_source_line_numbers(editor)" in PERSISTENT_EDITOR_VISUALS
+    assert "self._editor.document().blockCountChanged.connect(self._refresh)" in LOGICAL_LINE_NUMBERS
+
+
+def test_line_number_layout_updates_are_deferred_from_qt_callbacks() -> None:
+    assert "self._refresh_timer.timeout.connect(self._refresh_layout)" in LOGICAL_LINE_NUMBERS
+    assert "self._refresh_timer.start(0)" in LOGICAL_LINE_NUMBERS
+    event_filter = LOGICAL_LINE_NUMBERS.split(
+        "    def eventFilter", 1
+    )[1].split("    def paintEvent", 1)[0]
+    assert "self._refresh()" in event_filter
+    assert "_update_width()" not in event_filter
+    assert "self.setGeometry(geometry)" in LOGICAL_LINE_NUMBERS

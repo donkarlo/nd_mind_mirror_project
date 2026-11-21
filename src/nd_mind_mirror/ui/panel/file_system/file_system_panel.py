@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from pathlib import Path
 import shutil
 
@@ -5,6 +6,7 @@ from PySide6.QtCore import (
     QDir,
     QEvent,
     QItemSelectionModel,
+    QPoint,
     QProcess,
     Qt,
     QTimer,
@@ -111,6 +113,9 @@ class FileSystemPanel(Panel):
         self._tree.setContextMenuPolicy(
             Qt.ContextMenuPolicy.CustomContextMenu
         )
+        self._context_menu_handler: Callable[[QPoint], None] = (
+            self._show_context_menu
+        )
         self._tree.setDragEnabled(True)
         self._tree.setAcceptDrops(True)
         self._tree.viewport().setAcceptDrops(True)
@@ -153,7 +158,7 @@ class FileSystemPanel(Panel):
             self._on_collapsed
         )
         self._tree.customContextMenuRequested.connect(
-            self._show_context_menu
+            self._dispatch_context_menu
         )
 
         self.panel_layout.addWidget(
@@ -163,6 +168,17 @@ class FileSystemPanel(Panel):
             self._tree,
             1,
         )
+
+    def set_context_menu_handler(
+        self,
+        handler: Callable[[QPoint], None],
+    ) -> None:
+        """Set the sole context-menu handler used by the Navigator tree."""
+        self._context_menu_handler = handler
+
+    def _dispatch_context_menu(self, position: QPoint) -> None:
+        """Route the tree signal through one stable connection."""
+        self._context_menu_handler(position)
 
     def apply_settings(
         self,

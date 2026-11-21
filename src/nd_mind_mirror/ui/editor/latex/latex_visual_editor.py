@@ -174,6 +174,7 @@ class LatexVisualEditor(QTextEdit):
         self._text_direction_mode = "auto"
         self._rtl_ratio_threshold = 0.35
         self._zoom_steps = 0
+        self._content_padding = (0, 0, 0)
         self._emit_timer = QTimer(self)
         self._emit_timer.setSingleShot(True)
         self._emit_timer.setInterval(110)
@@ -245,6 +246,11 @@ class LatexVisualEditor(QTextEdit):
         right: int = 0,
     ) -> None:
         """Change Visual page padding without producing a source edit."""
+        self._content_padding = (
+            max(int(top), 0),
+            max(int(left), 0),
+            max(int(right), 0),
+        )
         was_loading = self._loading
         self._loading = True
         self._emit_timer.stop()
@@ -473,6 +479,11 @@ class LatexVisualEditor(QTextEdit):
         self.moveCursor(QTextCursor.MoveOperation.Start)
         self._apply_line_height_to_document()
         self._apply_directions_to_document()
+        self.apply_content_padding(
+            top=self._content_padding[0],
+            left=self._content_padding[1],
+            right=self._content_padding[2],
+        )
         self.document().setModified(False)
         self._has_loaded_source = True
         self._emit_timer.stop()
@@ -1327,9 +1338,19 @@ class LatexVisualEditor(QTextEdit):
             if rtl
             else Qt.LayoutDirection.LeftToRight
         )
+        meta = block.userData()
+        is_prose = (
+            isinstance(meta, _BlockMeta)
+            and meta.kind in {"paragraph", "list_item"}
+            and bool(block.text().strip())
+        )
         alignment = (
-            (Qt.AlignmentFlag.AlignRight if rtl else Qt.AlignmentFlag.AlignLeft)
-            | Qt.AlignmentFlag.AlignAbsolute
+            Qt.AlignmentFlag.AlignJustify
+            if is_prose
+            else (
+                (Qt.AlignmentFlag.AlignRight if rtl else Qt.AlignmentFlag.AlignLeft)
+                | Qt.AlignmentFlag.AlignAbsolute
+            )
         )
         # QTextCursor.setBlockFormat emits contentsChanged even if the format
         # is identical. Avoid an extra document change, spell-check schedule,

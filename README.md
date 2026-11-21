@@ -17,7 +17,7 @@ This README describes the active functional project: desktop Python/PySide6 sour
 - Double-click opens editable files in Mind Mirror; PDFs/images can open in the system application.
 - Navigator sort order is folders A–Z first, then files A–Z.
 - Navigator child indentation is independently configurable through `ui.navigator_child_indent_width` in `settings.yaml`; changing it through **Reload settings.yaml** updates the tree without restarting. Folder entries use a modern light-blue folder icon, configurable through `ui.navigator_folder_color`.
-- Navigator right-click commands are grouped into **Open**, **Copy / Share**, **Create**, and **Manage** submenus.
+- Navigator right-click commands are grouped into **Open**, **Copy / Share**, **Create**, and **Manage** submenus. The **+ Create** label appears in Navigator and editor context menus.
 - **Copy Absolute Path**, **Copy from Default Path**, file-name copy, GitHub URL copy/open, file-manager reveal, pinning, create, rename, delete, clipboard-image paste, and iPad graphic editing are supported. **Copy from Default Path** copies `/path/to/item` relative to `search.default_path`, and supports multi-selection with one path per line.
 - Ctrl-click cherry-picks Navigator rows and Shift-click selects a contiguous range; file/folder Copy, Cut, Delete, and grouped operations use the complete top-level selected set.
 - Navigator file/folder **Copy / Cut / Paste** are available both from the right-click menu and from `Ctrl+C` / `Ctrl+X` / `Ctrl+V`.
@@ -265,6 +265,8 @@ src/nd_mind_mirror/graphic/ipad/nd_graphic.zip
 There is no second root-level copy of `nd_graphic.zip` in the project. The canonical ZIP above is generated from the editable Swift package when needed.
 
 ### iPad drawing controls
+
+- iPad Settings provides independent top, bottom, left, and right gray workspace margins (0–600 points). These add non-drawing space around the white page; increasing the bottom margin gives room to move the page upward while drawing.
 
 - Pencil, Highlighter, Eraser, and Lasso.
 - The top-right Gear settings sheet has a persistent **Show drawing toolbar** toggle. Hiding the drawing toolbar removes the Pencil/Highlighter/Eraser/Lasso/image-import row without disabling the Apple Pencil double-tap palette or photo import.

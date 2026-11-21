@@ -1,0 +1,44 @@
+\documentclass[a4paper]{article}
+
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{minted}
+\usepackage{multirow}
+\usepackage{float}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{todonotes}
+\usepackage{forest}
+\usepackage{xstring}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{xparse}
+\usepackage{natbib}
+\usepackage{adjustbox}
+\usepackage[active,tightpage]{preview}
+
+\PreviewBorder=4pt
+
+\usetikzlibrary{graphs,graphdrawing,arrows.meta,positioning,calc,fit,shapes.geometric}
+\usegdlibrary{layered}
+
+\title{YAML Source Gutter Layout Stability}
+\date{2026-11-19}
+\author{Mohammad Rahmani}
+
+\begin{document}
+   \maketitle
+
+   \begin{preview}
+      \section{Problem}
+      Opening YAML source files could trigger unstable nested layout and paint
+      work while the logical line-number gutter handled document and layout
+      events.
+
+      \section{Fix}
+      The gutter now coalesces layout and repaint requests through a single-shot
+      Qt timer. It changes viewport margins only after the current Qt callback
+      completes, and avoids resetting unchanged overlay geometry. All YAML and
+      YML files use this shared source-editor path.
+   \end{preview}
+\end{document}

@@ -585,6 +585,7 @@ class GraphicBridgeServer:
             temp_image.write_bytes(png)
             temp_image.replace(image_path)
             self._hashes[image_path] = self._digest(image_path)
+            data["paired_image_sha256"] = self._hashes[image_path]
 
         temp = sidecar.with_suffix(sidecar.suffix + ".tmp")
         temp.write_text(json.dumps(data, indent=2), encoding="utf-8")

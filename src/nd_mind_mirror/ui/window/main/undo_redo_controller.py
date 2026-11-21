@@ -15,6 +15,7 @@ from nd_mind_mirror.ui.window.main.autosave.document_undo_recovery_store import 
 from nd_mind_mirror.ui.editor.base.text_editor import TextEditor
 from nd_mind_mirror.ui.editor.latex.latex_editor import LatexEditor
 from nd_mind_mirror.ui.editor.latex.latex_visual_editor import LatexVisualEditor
+from nd_mind_mirror.ui.editor.yaml.yaml_editor import YamlEditor
 
 
 class UndoRedoController(QObject):
@@ -37,6 +38,8 @@ class UndoRedoController(QObject):
 
         if isinstance(parent, QWidget):
             for editor in parent.findChildren(TextEditor):
+                self._bind_view(editor)
+            for editor in parent.findChildren(YamlEditor):
                 self._bind_view(editor)
 
     def eventFilter(self, watched, event) -> bool:
@@ -438,7 +441,7 @@ class UndoRedoController(QObject):
         while current is not None:
             if isinstance(current, LatexVisualEditor):
                 return current
-            if isinstance(current, TextEditor):
+            if isinstance(current, (TextEditor, YamlEditor)):
                 return current
             current = current.parentWidget()
         return None
@@ -458,7 +461,7 @@ class UndoRedoController(QObject):
             while current is not None:
                 if isinstance(current, LatexVisualEditor):
                     return current
-                if isinstance(current, TextEditor):
+                if isinstance(current, (TextEditor, YamlEditor)):
                     return current
                 current = current.parentWidget()
         return None

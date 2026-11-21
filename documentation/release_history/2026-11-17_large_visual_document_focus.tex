@@ -1,0 +1,43 @@
+\documentclass[a4paper]{article}
+
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{minted}
+\usepackage{multirow}
+\usepackage{float}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{todonotes}
+\usepackage{forest}
+\usepackage{xstring}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{xparse}
+\usepackage{natbib}
+\usepackage{adjustbox}
+\usepackage[active,tightpage]{preview}
+
+\PreviewBorder=4pt
+
+\usetikzlibrary{graphs,graphdrawing,arrows.meta,positioning,calc,fit,shapes.geometric}
+\usegdlibrary{layered}
+
+\title{Large Visual Document Focus}
+\date{2026-11-17}
+\author{Mohammad Rahmani}
+
+\begin{document}
+   \maketitle
+
+   \begin{preview}
+      \section{Problem}
+      When opening a different large document in Visual mode, the virtual
+      render window could reuse the previous document's cursor line. This
+      could make the new document appear to start partway through its body.
+
+      \section{Fix}
+      The Visual editor now preserves a cursor-centered window only when the
+      previously loaded and incoming source paths identify the same document.
+      A different file uses the new document's Source cursor location.
+   \end{preview}
+\end{document}

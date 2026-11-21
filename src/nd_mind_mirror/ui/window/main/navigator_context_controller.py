@@ -22,11 +22,7 @@ class NavigatorContextController:
         self._pin_callback = pin_callback
         self._copied_path: Path | None = None
 
-        try:
-            self._tree.customContextMenuRequested.disconnect(file_system_panel._show_context_menu)
-        except (RuntimeError, TypeError):
-            pass
-        self._tree.customContextMenuRequested.connect(self.show_menu)
+        self._panel.set_context_menu_handler(self.show_menu)
 
         self._copy_shortcut = QShortcut(QKeySequence("Ctrl+C"), self._tree)
         self._copy_shortcut.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
@@ -56,7 +52,7 @@ class NavigatorContextController:
 
         open_menu = menu.addMenu("Open")
         copy_menu = menu.addMenu("Copy / Share")
-        create_menu = menu.addMenu("Create")
+        create_menu = menu.addMenu("+ Create")
         manage_menu = menu.addMenu("Manage")
 
         open_files = open_menu.addAction("Open in Files")

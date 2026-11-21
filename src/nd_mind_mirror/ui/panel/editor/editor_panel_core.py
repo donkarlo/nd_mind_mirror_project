@@ -344,7 +344,7 @@ class EditorPanel(Panel):
             index
         )
         path = self._paths.get(editor)
-        if isinstance(editor, TextEditor) and path is not None:
+        if isinstance(editor, (TextEditor, YamlEditor)) and path is not None:
             self._remembered_view_states[str(path)] = editor.view_state()
         self._paths.pop(
             editor,
@@ -489,7 +489,7 @@ class EditorPanel(Panel):
         editor = self.current_editor()
         if isinstance(editor, LatexEditor):
             editor.reset_zoom_to_settings()
-        elif isinstance(editor, TextEditor):
+        elif isinstance(editor, (TextEditor, YamlEditor)):
             editor.reset_font_zoom()
 
     def bold_current_selection(self) -> None:
@@ -531,7 +531,7 @@ class EditorPanel(Panel):
 
     def show_find_replace(self, replace_mode: bool = False) -> None:
         editor = self.current_editor()
-        if not isinstance(editor, TextEditor):
+        if not isinstance(editor, (TextEditor, YamlEditor)):
             return
         selected = editor.textCursor().selectedText().replace("\u2029", "\n")
         self._find_bar.show_for_mode(
@@ -551,7 +551,7 @@ class EditorPanel(Panel):
         for editor in self._paths:
             editor.clear_search_highlights()
         editor = self.current_editor()
-        if isinstance(editor, TextEditor):
+        if isinstance(editor, (TextEditor, YamlEditor)):
             editor.setFocus()
 
     def find_next(self) -> None:
@@ -572,7 +572,7 @@ class EditorPanel(Panel):
 
     def replace_current_match(self, replacement: str) -> None:
         editor = self.current_editor()
-        if not isinstance(editor, TextEditor) or not self._find_matches:
+        if not isinstance(editor, (TextEditor, YamlEditor)) or not self._find_matches:
             return
         if self._find_current_index < 0:
             self._find_current_index = 0
@@ -595,7 +595,7 @@ class EditorPanel(Panel):
 
     def _refresh_find_matches(self, query: str | None = None) -> None:
         editor = self.current_editor()
-        if not isinstance(editor, TextEditor):
+        if not isinstance(editor, (TextEditor, YamlEditor)):
             self._find_matches = []
             self._find_current_index = -1
             self._find_bar.set_match_status(0, 0)
@@ -632,7 +632,7 @@ class EditorPanel(Panel):
 
     def _apply_find_highlights(self) -> None:
         editor = self.current_editor()
-        if not isinstance(editor, TextEditor):
+        if not isinstance(editor, (TextEditor, YamlEditor)):
             return
         editor.set_search_highlights(
             self._find_matches,
@@ -646,7 +646,7 @@ class EditorPanel(Panel):
 
     def _activate_find_match(self) -> None:
         editor = self.current_editor()
-        if not isinstance(editor, TextEditor) or not self._find_matches:
+        if not isinstance(editor, (TextEditor, YamlEditor)) or not self._find_matches:
             return
         self._find_current_index %= len(self._find_matches)
         start, end = self._find_matches[self._find_current_index]
@@ -840,7 +840,7 @@ class EditorPanel(Panel):
 
         if isinstance(
             widget,
-            TextEditor,
+            (TextEditor, YamlEditor),
         ):
             return widget
 
@@ -890,7 +890,7 @@ class EditorPanel(Panel):
             return None
 
         editor = self._tabs.widget(index)
-        if not isinstance(editor, TextEditor):
+        if not isinstance(editor, (TextEditor, YamlEditor)):
             return None
 
         return editor.toPlainText()
@@ -901,7 +901,7 @@ class EditorPanel(Panel):
         if index < 0:
             return False
         editor = self._tabs.widget(index)
-        if not isinstance(editor, TextEditor):
+        if not isinstance(editor, (TextEditor, YamlEditor)):
             return False
         flush = getattr(editor, "flush_pending_visual_source", None)
         if callable(flush):
@@ -924,7 +924,7 @@ class EditorPanel(Panel):
             return False
 
         editor = self._tabs.widget(index)
-        if not isinstance(editor, TextEditor):
+        if not isinstance(editor, (TextEditor, YamlEditor)):
             return False
 
         # Never discard an unsaved buffer in response to a filesystem event.
@@ -1059,7 +1059,7 @@ class EditorPanel(Panel):
         for index in range(self._tabs.count()):
             editor = self._tabs.widget(index)
             if (
-                isinstance(editor, TextEditor)
+                isinstance(editor, (TextEditor, YamlEditor))
                 and not editor.document().isModified()
             ):
                 candidates.append(

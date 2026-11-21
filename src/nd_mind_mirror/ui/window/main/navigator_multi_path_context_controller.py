@@ -72,13 +72,6 @@ class NavigatorMultiPathContextController(NavigatorContextController):
     ) -> "NavigatorMultiPathContextController":
         """Replace an older context controller without duplicate shortcuts."""
         if existing is not None:
-            try:
-                file_system_panel._tree.customContextMenuRequested.disconnect(
-                    existing.show_menu
-                )
-            except (RuntimeError, TypeError):
-                pass
-
             for name in (
                 "_copy_shortcut",
                 "_cut_shortcut",
@@ -103,7 +96,7 @@ class NavigatorMultiPathContextController(NavigatorContextController):
         path = Path(path).expanduser()
         open_menu = menu.addMenu("Open")
         copy_menu = menu.addMenu("Copy / Share")
-        create_menu = menu.addMenu("Create")
+        create_menu = menu.addMenu("+ Create")
         manage_menu = menu.addMenu("Manage")
 
         open_files = open_menu.addAction("Open in Files")
@@ -197,7 +190,7 @@ class NavigatorMultiPathContextController(NavigatorContextController):
 
         open_menu = menu.addMenu("Open")
         copy_menu = menu.addMenu("Copy / Share")
-        create_menu = menu.addMenu("Create")
+        create_menu = menu.addMenu("+ Create")
         manage_menu = menu.addMenu("Manage")
 
         open_files = open_menu.addAction("Open in Files")

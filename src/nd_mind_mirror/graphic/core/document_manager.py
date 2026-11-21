@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import binascii
 from dataclasses import dataclass
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -82,6 +83,7 @@ class GraphicDocumentManager:
             self._write_sidecar(sidecar, image, source_path)
             return sidecar
 
+        self._reconcile_paired_image(sidecar, image)
         if source_path is not None:
             self._ensure_source_name(
                 sidecar,
@@ -211,6 +213,7 @@ class GraphicDocumentManager:
             "drawing_data_base64": "",
             "background_image_base64": background,
             "background_is_authoritative": bool(background),
+            "paired_image_sha256": self._sha256_file(image_path),
             "web_strokes": [],
             "pencil": {
                 "width": 6.0,
@@ -229,6 +232,94 @@ class GraphicDocumentManager:
         if not raw:
             return ""
         return base64.b64encode(raw).decode("ascii")
+
+    @classmethod
+    def _reconcile_paired_image(cls, sidecar: Path, image_path: Path) -> None:
+        """Refresh a replaced raster background while retaining editable layers."""
+        payload = cls._read_sidecar_payload(sidecar)
+        if payload is None:
+            return
+
+        current_hash = cls._sha256_file(image_path)
+        if not current_hash:
+            return
+
+        width, height = cls._image_dimensions(image_path)
+        if width <= 0 or height <= 0:
+            return
+
+        stored_hash = str(payload.get("paired_image_sha256", "") or "").strip()
+        stored_width = int(payload.get("canvas_width", 0) or 0)
+        stored_height = int(payload.get("canvas_height", 0) or 0)
+        if stored_hash:
+            image_changed = stored_hash != current_hash
+        else:
+            previous_background = str(
+                payload.get("background_image_base64", "") or ""
+            )
+            previous_hash = ""
+            if previous_background:
+                try:
+                    previous_bytes = base64.b64decode(
+                        previous_background,
+                        validate=True,
+                    )
+                except (binascii.Error, ValueError, TypeError):
+                    previous_bytes = b""
+                if previous_bytes:
+                    previous_hash = hashlib.sha256(previous_bytes).hexdigest()
+
+            image_changed = bool(
+                previous_hash and previous_hash != current_hash
+            ) or (
+                (stored_width > 0 and stored_width != width)
+                or (stored_height > 0 and stored_height != height)
+            )
+
+        changed = False
+        if image_changed:
+            background = cls._encoded_image_snapshot(image_path)
+            if not background:
+                return
+
+            previous_background = str(
+                payload.get("background_image_base64", "") or ""
+            )
+            if (
+                previous_background
+                and previous_background != background
+                and not payload.get("superseded_background_image_base64")
+            ):
+                payload["superseded_background_image_base64"] = previous_background
+                payload["superseded_canvas_width"] = stored_width
+                payload["superseded_canvas_height"] = stored_height
+
+            payload["background_image_base64"] = background
+            payload["background_is_authoritative"] = True
+            payload["canvas_width"] = width
+            payload["canvas_height"] = height
+            payload["image_name"] = image_path.name
+            changed = True
+        elif not stored_hash:
+            payload["image_name"] = image_path.name
+            changed = True
+
+        if not stored_hash or image_changed:
+            payload["paired_image_sha256"] = current_hash
+            changed = True
+        if changed:
+            cls._write_sidecar_payload(sidecar, payload)
+
+    @staticmethod
+    def _sha256_file(path: Path) -> str:
+        digest = hashlib.sha256()
+        try:
+            with Path(path).open("rb") as stream:
+                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                    digest.update(chunk)
+        except OSError:
+            return ""
+        return digest.hexdigest()
 
     @classmethod
     def _ensure_background_snapshot(cls, sidecar: Path, image_path: Path) -> None:

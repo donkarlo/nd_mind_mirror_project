@@ -25,6 +25,10 @@ struct ContentView: View {
     @AppStorage("graphic.last.canvas.height") private var rememberedCanvasHeight: Double = 980
     @AppStorage("graphic.measurement.grid.visible") private var showMeasurementGrid = true
     @AppStorage("graphic.measurement.rulers.visible") private var showMeasurementRulers = true
+    @AppStorage("graphic.canvas.margin.top") private var canvasMarginTop = 0.0
+    @AppStorage("graphic.canvas.margin.bottom") private var canvasMarginBottom = 0.0
+    @AppStorage("graphic.canvas.margin.left") private var canvasMarginLeft = 0.0
+    @AppStorage("graphic.canvas.margin.right") private var canvasMarginRight = 0.0
 
     private let rasterComposer = RasterCanvasComposer()
 
@@ -257,6 +261,10 @@ struct ContentView: View {
                         imageObjects: [],
                         selectedImageObjectID: nil,
                         logicalCanvasSize: logicalCanvasSize,
+                        canvasMarginTop: canvasMarginTop,
+                        canvasMarginBottom: canvasMarginBottom,
+                        canvasMarginLeft: canvasMarginLeft,
+                        canvasMarginRight: canvasMarginRight,
                         showMeasurementGrid: showMeasurementGrid,
                         showMeasurementRulers: false,
                         zoom100RequestToken: zoom100RequestToken,

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 
-from PySide6.QtCore import QEvent, QPoint, QRectF, Qt
+from PySide6.QtCore import QEvent, QPoint, QRect, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QFontMetricsF, QPainter, QPaintEvent, QPalette
 from PySide6.QtWidgets import QWidget
 
@@ -23,6 +23,9 @@ class LogicalLineNumberOverlay(QWidget):
         self._gutter_width = 0
         self._active = True
         self._signals_connected = False
+        self._refresh_timer = QTimer(self)
+        self._refresh_timer.setSingleShot(True)
+        self._refresh_timer.timeout.connect(self._refresh_layout)
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground, True)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -30,10 +33,9 @@ class LogicalLineNumberOverlay(QWidget):
         editor.installEventFilter(self)
         editor.viewport().installEventFilter(self)
         self._connect_updates()
-
-        self._update_width()
         self.show()
         self.raise_()
+        self._refresh()
 
     def set_active(self, active: bool) -> None:
         """Suspend all Source gutter work while another edit mode is active."""
@@ -43,11 +45,11 @@ class LogicalLineNumberOverlay(QWidget):
         self._active = value
         if not value:
             self._disconnect_updates()
+            self._refresh_timer.stop()
             self.hide()
             return
 
         self._connect_updates()
-        self._update_width()
         self.show()
         self.raise_()
         self._refresh()
@@ -57,7 +59,7 @@ class LogicalLineNumberOverlay(QWidget):
         if self._signals_connected:
             return
         self._editor.verticalScrollBar().valueChanged.connect(self._refresh)
-        self._editor.document().blockCountChanged.connect(self._update_width)
+        self._editor.document().blockCountChanged.connect(self._refresh)
         self._editor.textChanged.connect(self._refresh)
         self._signals_connected = True
 
@@ -70,7 +72,7 @@ class LogicalLineNumberOverlay(QWidget):
         except (RuntimeError, TypeError):
             pass
         try:
-            self._editor.document().blockCountChanged.disconnect(self._update_width)
+            self._editor.document().blockCountChanged.disconnect(self._refresh)
         except (RuntimeError, TypeError):
             pass
         try:
@@ -89,7 +91,6 @@ class LogicalLineNumberOverlay(QWidget):
             QEvent.Type.FontChange,
             QEvent.Type.LayoutRequest,
         }:
-            self._update_width()
             self._refresh()
         return super().eventFilter(watched, event)
 
@@ -166,25 +167,32 @@ class LogicalLineNumberOverlay(QWidget):
                 margins.right(),
                 margins.bottom(),
             )
-        self._position()
 
     def _position(self) -> None:
         """Place the active gutter inside the area immediately left of the viewport."""
         if not self._active:
             return
-        geometry = self._editor.viewport().geometry()
-        self.setGeometry(
-            geometry.left() - self._gutter_width,
-            geometry.top(),
+        viewport_geometry = self._editor.viewport().geometry()
+        geometry = QRect(
+            viewport_geometry.left() - self._gutter_width,
+            viewport_geometry.top(),
             self._gutter_width,
-            geometry.height(),
+            viewport_geometry.height(),
         )
-        self.raise_()
+        if self.geometry() != geometry:
+            self.setGeometry(geometry)
 
     def _refresh(self, *args) -> None:
-        """Repaint the active Source gutter after scroll or source changes."""
+        """Defer gutter layout and repaint until the current Qt event completes."""
         del args
+        if not self._active or self._refresh_timer.isActive():
+            return
+        self._refresh_timer.start(0)
+
+    def _refresh_layout(self) -> None:
+        """Apply gutter margins and geometry outside document and paint callbacks."""
         if not self._active:
             return
+        self._update_width()
         self._position()
         self.update()

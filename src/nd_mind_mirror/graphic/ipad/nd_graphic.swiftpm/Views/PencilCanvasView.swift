@@ -15,6 +15,10 @@ struct PencilCanvasView: UIViewRepresentable {
     let imageObjects: [CanvasImageObject]
     let selectedImageObjectID: UUID?
     let logicalCanvasSize: CGSize
+    let canvasMarginTop: Double
+    let canvasMarginBottom: Double
+    let canvasMarginLeft: Double
+    let canvasMarginRight: Double
     let showMeasurementGrid: Bool
     let showMeasurementRulers: Bool
     let zoom100RequestToken: Int
@@ -123,6 +127,12 @@ struct PencilCanvasView: UIViewRepresentable {
         context.coordinator.documentToken = documentToken
         context.coordinator.documentIdentifier = documentIdentifier
         context.coordinator.logicalCanvasSize = logicalCanvasSize
+        context.coordinator.setCanvasMargins(
+            top: canvasMarginTop,
+            bottom: canvasMarginBottom,
+            left: canvasMarginLeft,
+            right: canvasMarginRight
+        )
         context.coordinator.activeTool = tool
         context.coordinator.zoom100RequestToken = zoom100RequestToken
         context.coordinator.configureQuickToolGestures(
@@ -157,6 +167,12 @@ struct PencilCanvasView: UIViewRepresentable {
         coordinator.onImageObjectSelectionChanged = onImageObjectSelectionChanged
         coordinator.onImageObjectsCommitted = onImageObjectsCommitted
         coordinator.activeToolController = activeToolController
+        coordinator.setCanvasMargins(
+            top: canvasMarginTop,
+            bottom: canvasMarginBottom,
+            left: canvasMarginLeft,
+            right: canvasMarginRight
+        )
         coordinator.configureQuickToolGestures(
             activeToolController: activeToolController,
             onPencilContactBegan: onPencilContactBegan,
@@ -287,6 +303,7 @@ struct PencilCanvasView: UIViewRepresentable {
         var documentToken = -1
         var documentIdentifier = ""
         var logicalCanvasSize = CGSize(width: 1600, height: 1000)
+        private var canvasMargins = UIEdgeInsets.zero
         var loading = false
         var activeTool: GraphicTool = .pencil
         var zoom100RequestToken = 0
@@ -398,6 +415,21 @@ struct PencilCanvasView: UIViewRepresentable {
             loading = false
         }
 
+        func setCanvasMargins(
+            top: Double,
+            bottom: Double,
+            left: Double,
+            right: Double
+        ) {
+            canvasMargins = UIEdgeInsets(
+                top: max(CGFloat(top), 0),
+                left: max(CGFloat(left), 0),
+                bottom: max(CGFloat(bottom), 0),
+                right: max(CGFloat(right), 0)
+            )
+            centerCanvas()
+        }
+
         func viewForZooming(in scrollView: UIScrollView) -> UIView? {
             contentView
         }
@@ -500,9 +532,17 @@ struct PencilCanvasView: UIViewRepresentable {
                 return
             }
 
+            let availableWidth = max(
+                scroll.bounds.width - canvasMargins.left - canvasMargins.right,
+                1
+            )
+            let availableHeight = max(
+                scroll.bounds.height - canvasMargins.top - canvasMargins.bottom,
+                1
+            )
             let fit = min(
-                scroll.bounds.width / logicalCanvasSize.width,
-                scroll.bounds.height / logicalCanvasSize.height
+                availableWidth / logicalCanvasSize.width,
+                availableHeight / logicalCanvasSize.height
             )
             let safeFit = max(fit, 0.05)
             scroll.minimumZoomScale = max(safeFit * 0.5, 0.05)
@@ -527,10 +567,10 @@ struct PencilCanvasView: UIViewRepresentable {
                 0
             )
             scroll.contentInset = UIEdgeInsets(
-                top: vertical,
-                left: horizontal,
-                bottom: vertical,
-                right: horizontal
+                top: vertical + canvasMargins.top,
+                left: horizontal + canvasMargins.left,
+                bottom: vertical + canvasMargins.bottom,
+                right: horizontal + canvasMargins.right
             )
         }
 

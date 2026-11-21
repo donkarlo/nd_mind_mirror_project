@@ -169,6 +169,7 @@ class LargeLatexEditor(LatexEditor):
         if int(chars_removed) == 0 and int(chars_added) == 0:
             return
         if self._visible_change_is_presentation_only(
+            position,
             chars_removed,
             chars_added,
         ):
@@ -186,6 +187,7 @@ class LargeLatexEditor(LatexEditor):
 
     def _visible_change_is_presentation_only(
         self,
+        position: int,
         chars_removed: int,
         chars_added: int,
     ) -> bool:
@@ -194,7 +196,13 @@ class LargeLatexEditor(LatexEditor):
         added = int(chars_added)
         if removed <= 0 or removed != added:
             return False
-        return self.document().toPlainText() == self._source_buffer.window_text
+
+        current_text = self._inserted_document_text(position, added)
+        full_position = self._source_buffer.window_start + max(int(position), 0)
+        return current_text == self._source_buffer.text_range(
+            full_position,
+            added,
+        )
 
     def _inserted_document_text(self, position: int, chars_added: int) -> str:
         count = max(int(chars_added), 0)

@@ -46,7 +46,7 @@ class WindowedLatexVisualEditor(LatexVisualEditor):
     ) -> None:
         """Load a full small source or a cursor-centered slice of a large one."""
         self._reload_window_configuration()
-        focus_line = self._preferred_focus_line()
+        focus_line = self._preferred_focus_line(source_path)
         self._load_source_at_line(
             str(source),
             source_path,
@@ -136,6 +136,23 @@ class WindowedLatexVisualEditor(LatexVisualEditor):
         *,
         focus_line: int,
     ) -> None:
+        previous_path = self._source_path
+        incoming_path = (
+            Path(source_path).expanduser().resolve()
+            if source_path is not None
+            else None
+        )
+        same_document = (
+            previous_path == incoming_path
+            if incoming_path is not None
+            else previous_path is None
+        )
+        selection = (
+            self.source_selection_locations()
+            if self._has_loaded_source and same_document
+            else None
+        )
+
         prefix, body, suffix = self._split_document(source)
         visual_source = self._source_window.select(
             full_source=source,
@@ -159,6 +176,18 @@ class WindowedLatexVisualEditor(LatexVisualEditor):
                 self._source_char_count = len(source)
                 self._update_emit_interval()
                 self.document().setModified(False)
+
+            if selection is not None:
+                anchor, position = selection
+                if (
+                    self._source_window.contains_line(anchor[0])
+                    and self._source_window.contains_line(position[0])
+                ):
+                    super().set_selection_from_source_locations(
+                        anchor,
+                        position,
+                        ensure_visible=False,
+                    )
         finally:
             self._rewindowing = False
             self._restore_parent_cursor_sync(previous_sync)
@@ -174,13 +203,37 @@ class WindowedLatexVisualEditor(LatexVisualEditor):
             focus_line=max(int(line_number), 1),
         )
 
-    def _preferred_focus_line(self) -> int:
-        if self._source_window.virtualized and self.document().blockCount() > 0:
+    def _preferred_focus_line(
+        self,
+        source_path: str | Path | None,
+    ) -> int:
+        current_path = self._source_window.source_path
+        incoming_path = (
+            Path(source_path).expanduser().resolve()
+            if source_path is not None
+            else None
+        )
+        current_path = (
+            Path(current_path).expanduser().resolve()
+            if current_path is not None
+            else None
+        )
+        same_document = (
+            current_path == incoming_path
+            if incoming_path is not None
+            else current_path is None
+        )
+
+        if (
+            same_document
+            and self._source_window.virtualized
+            and self.document().blockCount() > 0
+        ):
             try:
                 line, _column = self.current_source_location()
                 if self._source_window.contains_line(line):
                     return max(int(line), 1)
-            except (AttributeError, RuntimeError):
+            except (AttributeError, RuntimeError, TypeError, ValueError):
                 pass
 
         parent = self.parent()
@@ -231,6 +284,7 @@ class WindowedLatexVisualEditor(LatexVisualEditor):
             return
         old_start = self._source_window.window_start_line
         old_end = self._source_window.window_end_line
+        selection = self.source_selection_locations()
         self._rewindow_to_line(line)
         if (
             old_start == self._source_window.window_start_line
@@ -242,6 +296,16 @@ class WindowedLatexVisualEditor(LatexVisualEditor):
             column,
             align_top=False,
         )
+        anchor, position = selection
+        if (
+            self._source_window.contains_line(anchor[0])
+            and self._source_window.contains_line(position[0])
+        ):
+            super().set_selection_from_source_locations(
+                anchor,
+                position,
+                ensure_visible=False,
+            )
 
     def _reload_window_configuration(self) -> None:
         data = {}

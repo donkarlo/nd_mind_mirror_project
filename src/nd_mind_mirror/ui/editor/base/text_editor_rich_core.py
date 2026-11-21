@@ -565,15 +565,6 @@ class TextEditor(QTextEdit):
                 block = block.next()
 
             document.setModified(was_modified)
-            dirty_start = max(start_block.position(), 0)
-            if end_block.isValid():
-                dirty_end = end_block.position() + end_block.length()
-            else:
-                dirty_end = dirty_start + 1
-            document.markContentsDirty(
-                dirty_start,
-                max(dirty_end - dirty_start, 1),
-            )
         finally:
             self.blockSignals(editor_signals_were_blocked)
             self._applying_block_layout = False

@@ -292,9 +292,7 @@ class LatexEditor(TextEditor):
             guide_color=app_settings.editor_indent_guide_color,
             guide_width=app_settings.editor_indent_guide_width,
         )
-        self.apply_line_height(
-            app_settings.editor_line_height_percent
-        )
+        self.apply_line_height(app_settings.editor_line_height_percent)
         self._source_padding = (
             app_settings.editor_source_padding_top,
             app_settings.editor_source_padding_left,

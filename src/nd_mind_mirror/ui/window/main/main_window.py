@@ -41,6 +41,7 @@ from nd_mind_mirror.core.render.latex.export.latex_preview_tex_exporter import (
     LatexPreviewTexExporter,
 )
 from nd_mind_mirror.graphic.core.dependency_resolver import GraphicDependencyResolver
+from nd_mind_mirror.graphic.core.document_manager import GraphicDocumentManager
 from nd_mind_mirror.graphic.core.bridge_notifier import GraphicBridgeNotifier
 from nd_mind_mirror.graphic.core.bridge_process_manager import (
     GraphicBridgeProcessManager,
@@ -1219,6 +1220,11 @@ class MainWindow(Window):
                 f"No editable Mind Mirror sidecar exists for:\n{path}",
             )
             return
+        if path.suffix.lower() != ".ndgraphic" and path.is_file():
+            try:
+                GraphicDocumentManager().ensure_for_image(path)
+            except (OSError, ValueError, TypeError):
+                pass
         notifier = GraphicBridgeNotifier(
             workspace_root=self._app_settings.search_default_path,
             bridge_http_url=self._app_settings.graphic_bridge_http_url,
