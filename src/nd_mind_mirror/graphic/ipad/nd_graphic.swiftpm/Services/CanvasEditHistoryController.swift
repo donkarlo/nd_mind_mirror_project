@@ -2,7 +2,7 @@ import PencilKit
 import SwiftUI
 import UIKit
 
-/// Stores complete canvas states so drawing strokes and raster pixels always undo together.
+/// Keeps raster and TikZ edits in one ordered Undo/Redo timeline.
 @MainActor
 final class CanvasEditHistoryController: ObservableObject {
     struct Snapshot {
@@ -10,21 +10,35 @@ final class CanvasEditHistoryController: ObservableObject {
         let backgroundImage: UIImage?
     }
 
+    struct EditState {
+        enum Workspace: Equatable {
+            case canvas
+            case tikz
+        }
+
+        let canvas: Snapshot?
+        let tikzPath: String?
+        let tikzSource: String?
+        let workspace: Workspace
+    }
+
     struct Checkpoint {
-        fileprivate let undoStack: [Snapshot]
-        fileprivate let redoStack: [Snapshot]
-        fileprivate let currentSnapshot: Snapshot?
-        fileprivate let gestureStartSnapshot: Snapshot?
+        fileprivate let undoStack: [EditState]
+        fileprivate let redoStack: [EditState]
+        fileprivate let currentState: EditState?
+        fileprivate let gestureStartState: EditState?
     }
 
     @Published private(set) var canUndo = false
     @Published private(set) var canRedo = false
 
     private let maximumDepth: Int
-    private var undoStack: [Snapshot] = []
-    private var redoStack: [Snapshot] = []
-    private var currentSnapshot: Snapshot?
-    private var gestureStartSnapshot: Snapshot?
+    private var undoStack: [EditState] = []
+    private var redoStack: [EditState] = []
+    private var currentState: EditState?
+    private var gestureStartState: EditState?
+    private var previousTikZHistoryGroup: String?
+    private var lastGroupedTikZEditAt = -Double.greatestFiniteMagnitude
 
     init(maximumDepth: Int = 200) {
         self.maximumDepth = max(1, maximumDepth)
@@ -33,22 +47,54 @@ final class CanvasEditHistoryController: ObservableObject {
     func reset(drawing: PKDrawing, backgroundImage: UIImage?) {
         undoStack.removeAll(keepingCapacity: false)
         redoStack.removeAll(keepingCapacity: false)
-        currentSnapshot = Snapshot(drawing: drawing, backgroundImage: backgroundImage)
-        gestureStartSnapshot = nil
+        currentState = EditState(
+            canvas: Snapshot(drawing: drawing, backgroundImage: backgroundImage),
+            tikzPath: nil,
+            tikzSource: nil,
+            workspace: .canvas
+        )
+        gestureStartState = nil
+        resetTikZGrouping()
         refreshAvailability()
     }
 
+    /// Updates the raster state without adding an Undo step.
+    func setCurrentCanvas(drawing: PKDrawing, backgroundImage: UIImage?) {
+        let state = currentState
+        currentState = EditState(
+            canvas: Snapshot(drawing: drawing, backgroundImage: backgroundImage),
+            tikzPath: state?.tikzPath,
+            tikzSource: state?.tikzSource,
+            workspace: .canvas
+        )
+        gestureStartState = nil
+        resetTikZGrouping()
+    }
+
+    /// Opens a TikZ baseline while preserving the shared Undo/Redo timeline.
+    func setCurrentTikZ(path: String, source: String) {
+        let state = currentState
+        currentState = EditState(
+            canvas: state?.canvas,
+            tikzPath: path,
+            tikzSource: source,
+            workspace: .tikz
+        )
+        gestureStartState = nil
+        resetTikZGrouping()
+    }
+
     func beginGesture() {
-        guard gestureStartSnapshot == nil else { return }
-        gestureStartSnapshot = currentSnapshot
+        guard gestureStartState == nil else { return }
+        gestureStartState = stateForWorkspace(.canvas)
     }
 
     func makeCheckpoint() -> Checkpoint {
         Checkpoint(
             undoStack: undoStack,
             redoStack: redoStack,
-            currentSnapshot: currentSnapshot,
-            gestureStartSnapshot: gestureStartSnapshot
+            currentState: currentState,
+            gestureStartState: gestureStartState
         )
     }
 
@@ -56,77 +102,169 @@ final class CanvasEditHistoryController: ObservableObject {
     func restoreCheckpoint(_ checkpoint: Checkpoint) -> Snapshot? {
         undoStack = checkpoint.undoStack
         redoStack = checkpoint.redoStack
-        currentSnapshot = checkpoint.currentSnapshot
-        gestureStartSnapshot = checkpoint.gestureStartSnapshot
+        currentState = checkpoint.currentState
+        gestureStartState = checkpoint.gestureStartState
         refreshAvailability()
-        return currentSnapshot
+        return currentCanvasSnapshot
     }
 
     @discardableResult
     func commitGesture(drawing: PKDrawing, backgroundImage: UIImage?) -> Bool {
-        let previous = gestureStartSnapshot ?? currentSnapshot
-        gestureStartSnapshot = nil
+        let previous = gestureStartState ?? stateForWorkspace(.canvas)
+        gestureStartState = nil
+        resetTikZGrouping()
         return commit(
             previous: previous,
-            next: Snapshot(drawing: drawing, backgroundImage: backgroundImage)
+            next: state(
+                basedOn: previous,
+                canvas: Snapshot(drawing: drawing, backgroundImage: backgroundImage),
+                workspace: .canvas
+            )
         )
     }
 
     @discardableResult
     func record(drawing: PKDrawing, backgroundImage: UIImage?) -> Bool {
-        gestureStartSnapshot = nil
+        gestureStartState = nil
+        resetTikZGrouping()
+        let previous = stateForWorkspace(.canvas)
         return commit(
-            previous: currentSnapshot,
-            next: Snapshot(drawing: drawing, backgroundImage: backgroundImage)
+            previous: previous,
+            next: state(
+                basedOn: previous,
+                canvas: Snapshot(drawing: drawing, backgroundImage: backgroundImage),
+                workspace: .canvas
+            )
         )
     }
 
-    func cancelGesture() -> Snapshot? {
-        gestureStartSnapshot = nil
-        return currentSnapshot
+    @discardableResult
+    func recordTikZ(
+        path: String,
+        source: String,
+        historyGroup: String? = nil
+    ) -> Bool {
+        let previous = stateForWorkspace(.tikz)
+        guard previous.tikzPath != path || previous.tikzSource != source else {
+            return false
+        }
+
+        let now = ProcessInfo.processInfo.systemUptime
+        let isContinuation = historyGroup != nil
+            && historyGroup == previousTikZHistoryGroup
+            && now - lastGroupedTikZEditAt < 0.55
+
+        gestureStartState = nil
+        previousTikZHistoryGroup = historyGroup
+        lastGroupedTikZEditAt = now
+
+        let next = state(
+            basedOn: previous,
+            tikzPath: path,
+            tikzSource: source,
+            workspace: .tikz
+        )
+        if isContinuation {
+            redoStack.removeAll(keepingCapacity: false)
+            currentState = next
+            refreshAvailability()
+            return true
+        }
+
+        return commit(previous: previous, next: next)
     }
 
-    func undo() -> Snapshot? {
-        gestureStartSnapshot = nil
-        guard let currentSnapshot, let previous = undoStack.popLast() else {
+    func cancelGesture() -> Snapshot? {
+        gestureStartState = nil
+        return currentCanvasSnapshot
+    }
+
+    func undo() -> EditState? {
+        gestureStartState = nil
+        resetTikZGrouping()
+        guard let currentState, let previous = undoStack.popLast() else {
             refreshAvailability()
             return nil
         }
-        redoStack.append(currentSnapshot)
+        redoStack.append(currentState)
         trim(&redoStack)
-        self.currentSnapshot = previous
+        self.currentState = previous
         refreshAvailability()
         return previous
     }
 
-    func redo() -> Snapshot? {
-        gestureStartSnapshot = nil
-        guard let currentSnapshot, let next = redoStack.popLast() else {
+    func redo() -> EditState? {
+        gestureStartState = nil
+        resetTikZGrouping()
+        guard let currentState, let next = redoStack.popLast() else {
             refreshAvailability()
             return nil
         }
-        undoStack.append(currentSnapshot)
+        undoStack.append(currentState)
         trim(&undoStack)
-        self.currentSnapshot = next
+        self.currentState = next
         refreshAvailability()
         return next
     }
 
-    private func commit(previous: Snapshot?, next: Snapshot) -> Bool {
-        if let previous, snapshotsAreEquivalent(previous, next) {
-            currentSnapshot = next
+    private var currentCanvasSnapshot: Snapshot? {
+        currentState?.canvas
+    }
+
+    private func stateForWorkspace(_ workspace: EditState.Workspace) -> EditState {
+        let state = currentState
+        return EditState(
+            canvas: state?.canvas,
+            tikzPath: state?.tikzPath,
+            tikzSource: state?.tikzSource,
+            workspace: workspace
+        )
+    }
+
+    private func state(
+        basedOn previous: EditState,
+        canvas: Snapshot? = nil,
+        tikzPath: String? = nil,
+        tikzSource: String? = nil,
+        workspace: EditState.Workspace
+    ) -> EditState {
+        EditState(
+            canvas: canvas ?? previous.canvas,
+            tikzPath: tikzPath ?? previous.tikzPath,
+            tikzSource: tikzSource ?? previous.tikzSource,
+            workspace: workspace
+        )
+    }
+
+    private func commit(previous: EditState, next: EditState) -> Bool {
+        if statesAreEquivalent(previous, next) {
+            currentState = next
             refreshAvailability()
             return false
         }
 
-        if let previous {
-            undoStack.append(previous)
-            trim(&undoStack)
-        }
+        undoStack.append(previous)
+        trim(&undoStack)
         redoStack.removeAll(keepingCapacity: false)
-        currentSnapshot = next
+        currentState = next
         refreshAvailability()
         return true
+    }
+
+    private func statesAreEquivalent(_ lhs: EditState, _ rhs: EditState) -> Bool {
+        guard lhs.workspace == rhs.workspace,
+              lhs.tikzPath == rhs.tikzPath,
+              lhs.tikzSource == rhs.tikzSource else {
+            return false
+        }
+        switch (lhs.canvas, rhs.canvas) {
+        case (nil, nil):
+            return true
+        case let (left?, right?):
+            return snapshotsAreEquivalent(left, right)
+        default:
+            return false
+        }
     }
 
     private func snapshotsAreEquivalent(_ lhs: Snapshot, _ rhs: Snapshot) -> Bool {
@@ -148,7 +286,12 @@ final class CanvasEditHistoryController: ObservableObject {
         }
     }
 
-    private func trim(_ stack: inout [Snapshot]) {
+    private func resetTikZGrouping() {
+        previousTikZHistoryGroup = nil
+        lastGroupedTikZEditAt = -Double.greatestFiniteMagnitude
+    }
+
+    private func trim(_ stack: inout [EditState]) {
         let overflow = stack.count - maximumDepth
         if overflow > 0 {
             stack.removeFirst(overflow)

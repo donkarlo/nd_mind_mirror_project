@@ -285,6 +285,12 @@ class WindowedLatexVisualEditor(LatexVisualEditor):
         old_start = self._source_window.window_start_line
         old_end = self._source_window.window_end_line
         selection = self.source_selection_locations()
+        caret_rect = self.cursorRect()
+        viewport_height = self.viewport().height()
+        if -caret_rect.height() < caret_rect.center().y() < viewport_height:
+            # Typing keeps the caret visible. Anchor a scroll-edge rewindow to
+            # that caret so a narrow viewport slice cannot discard its position.
+            line, column = selection[1]
         self._rewindow_to_line(line)
         if (
             old_start == self._source_window.window_start_line

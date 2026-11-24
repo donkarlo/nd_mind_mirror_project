@@ -3,6 +3,7 @@
 import SwiftUI
 
 struct TikZWorkspaceView: View {
+    @ObservedObject private var documentNavigation = GraphicEditorSessionRouter.shared.documentNavigation
     @ObservedObject var router: GraphicEditorSessionRouter
 
     @State private var activeTool: TikZCanvasTool = .select
@@ -238,6 +239,22 @@ struct TikZWorkspaceView: View {
 
             Spacer()
 
+            Button {
+                router.navigateFromTikZ(to: documentNavigation.backPath())
+            } label: {
+                Image(systemName: "chevron.left").frame(width: 44, height: 44)
+            }
+            .disabled(!documentNavigation.canGoBack)
+            .accessibilityLabel("Previous graphic")
+
+            Button {
+                router.navigateFromTikZ(to: documentNavigation.forwardPath())
+            } label: {
+                Image(systemName: "chevron.right").frame(width: 44, height: 44)
+            }
+            .disabled(!documentNavigation.canGoForward)
+            .accessibilityLabel("Next graphic")
+
             Menu {
                 Button(action: openCanvasSizeEditor) {
                     Label("Canvas size…", systemImage: "aspectratio")
@@ -301,14 +318,14 @@ struct TikZWorkspaceView: View {
                 }
                 .disabled(!router.canUndoTikZ)
                 .keyboardShortcut("z", modifiers: [.command])
-                .accessibilityLabel("Undo TikZ edit")
+                .accessibilityLabel("Undo edit")
 
                 Button(action: redoTikZEdit) {
                     Image(systemName: "arrow.uturn.forward")
                 }
                 .disabled(!router.canRedoTikZ)
                 .keyboardShortcut("z", modifiers: [.command, .shift])
-                .accessibilityLabel("Redo TikZ edit")
+                .accessibilityLabel("Redo edit")
             }
             .padding(.horizontal, 8)
         }

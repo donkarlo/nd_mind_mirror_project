@@ -82,6 +82,9 @@ class MindMirrorAndroidUi {
     document.getElementById("navigator-up").addEventListener("click", () => {
       this.loadNavigator(this.parentPath(this.navigatorPath));
     });
+    document.getElementById("navigator-create").addEventListener("click", () => {
+      this.folderContextMenu.showFolder(this.navigatorPath);
+    });
     this.saveButton.addEventListener("click", () => this.saveCurrentFile());
     document.getElementById("refresh-button").addEventListener("click", () => this.refreshActiveTab());
     document.getElementById("preview-refresh").addEventListener("click", () => {

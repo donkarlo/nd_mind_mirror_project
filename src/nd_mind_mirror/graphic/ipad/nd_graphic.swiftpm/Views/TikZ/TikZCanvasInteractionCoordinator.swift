@@ -216,7 +216,12 @@ final class TikZCanvasInteractionCoordinator:
 
     @objc private func handlePencilDoubleTap(_ recognizer: UITapGestureRecognizer) {
         guard recognizer.state == .ended, let view = hostView else { return }
-        onPencilDoubleTap?(recognizer.location(in: view))
+        let point = recognizer.location(in: view)
+        switch hitTester.target(at: point, in: graph, canvasSize: canvasSize) {
+        case .node(let name): onNodeDoubleTap?(name)
+        case .edge(let id): onEdgeDoubleTap?(id)
+        case .none: onPencilDoubleTap?(point)
+        }
     }
 
     @objc private func handleConnectorPan(_ recognizer: UIPanGestureRecognizer) {

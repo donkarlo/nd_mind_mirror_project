@@ -19,7 +19,7 @@ struct ContentView: View {
     @StateObject private var pencilContactPreviewSettings = PencilContactPreviewSettingsStore()
     @StateObject private var pencilContactPreviewVisibility = PencilContactPreviewVisibilityController()
     @StateObject private var liveSaveScheduler = LiveGraphicSaveScheduler()
-    @StateObject private var documentNavigation = GraphicDocumentNavigationHistory()
+    @ObservedObject private var documentNavigation = GraphicEditorSessionRouter.shared.documentNavigation
 
     @AppStorage("graphic.last.canvas.width") private var rememberedCanvasWidth: Double = 760
     @AppStorage("graphic.last.canvas.height") private var rememberedCanvasHeight: Double = 980
@@ -88,7 +88,17 @@ struct ContentView: View {
                 activeTool.reconcileSavedToolSelection(savedTools.tools)
             }
             toolbarSettings.reconcile(with: savedTools.tools)
+            GraphicEditorSessionRouter.shared.attachHistory(
+                editHistory,
+                restoreCanvas: restore
+            )
             bindToolRuntime()
+        }
+        .onChange(of: editHistory.canUndo) { _, _ in
+            GraphicEditorSessionRouter.shared.synchronizeHistoryAvailability()
+        }
+        .onChange(of: editHistory.canRedo) { _, _ in
+            GraphicEditorSessionRouter.shared.synchronizeHistoryAvailability()
         }
         .onChange(of: bridge.documentToken) { _, token in
             loadRemoteDocument(token: token)
@@ -351,7 +361,6 @@ struct ContentView: View {
            loadedPath == renamedFrom,
            path != renamedFrom {
             saveGate.remapPath(from: renamedFrom, to: path)
-            documentNavigation.remapPath(from: renamedFrom, to: path)
             loadedPath = path
             return
         }
@@ -368,7 +377,6 @@ struct ContentView: View {
         saveGate.beginLoading(path: path)
         let newDocument = path != loadedPath
         loadedPath = path
-        documentNavigation.recordOpened(path: path)
         localDrawing = bridge.drawing
 
         let remoteBackground = bridge.backgroundImageForCurrentDocument()
@@ -496,18 +504,18 @@ struct ContentView: View {
 
     private func performUndo() {
         guard !activeTool.isPencilGestureActive,
-              let snapshot = editHistory.undo() else {
+              let state = editHistory.undo() else {
             return
         }
-        restore(snapshot)
+        GraphicEditorSessionRouter.shared.applyHistoryState(state)
     }
 
     private func performRedo() {
         guard !activeTool.isPencilGestureActive,
-              let snapshot = editHistory.redo() else {
+              let state = editHistory.redo() else {
             return
         }
-        restore(snapshot)
+        GraphicEditorSessionRouter.shared.applyHistoryState(state)
     }
 
     private func showPencilContactPreview(_ point: CGPoint) {
@@ -616,7 +624,7 @@ struct ContentView: View {
     }
 
     private func navigate(to path: String?) {
-        guard let path, path != bridge.selectedPath else { return }
+        guard let path else { return }
         quickToolPaletteAnchor = nil
         liveSaveScheduler.cancelPending()
         saveCurrentState(persistBackground: false)

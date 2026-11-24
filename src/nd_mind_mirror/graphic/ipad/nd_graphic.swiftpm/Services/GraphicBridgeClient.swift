@@ -10,7 +10,11 @@ import UIKit
 /// Native iPad side of the Mind Mirror graphic bridge using an inbound TCP listener.
 @MainActor
 final class GraphicBridgeClient: ObservableObject {
-    @Published var isConnected = false
+    @Published var isConnected = false {
+        didSet {
+            if !isConnected { GraphicEditorSessionRouter.shared.documentNavigation.cancelPendingNavigation() }
+        }
+    }
     @Published var status = "Listener stopped"
     @Published var selectedPath: String?
     @Published var currentOperation = "update"
@@ -597,6 +601,13 @@ final class GraphicBridgeClient: ObservableObject {
     }
 
     private func applyRemote(_ message: GraphicEnvelope, statusPrefix: String) {
+        if let path = message.path {
+            let navigation = GraphicEditorSessionRouter.shared.documentNavigation
+            if let previous = message.document?.renamedFrom {
+                navigation.remapPath(from: previous, to: path)
+            }
+            navigation.recordOpened(path: path)
+        }
         cacheBackgroundFromRemote(message)
         selectedPath = message.path
         currentOperation = message.operation == "insert" ? "insert" : "update"
@@ -625,6 +636,9 @@ final class GraphicBridgeClient: ObservableObject {
 
     private func send(_ object: [String: Any]) {
         guard let connection else {
+            if object["type"] as? String == "open_recent_graphic" {
+                GraphicEditorSessionRouter.shared.documentNavigation.cancelPendingNavigation()
+            }
             appendDiagnostic("TX skipped because accepted connection=nil")
             return
         }

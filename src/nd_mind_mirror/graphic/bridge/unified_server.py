@@ -88,6 +88,16 @@ class UnifiedGraphicBridgeServer(PathAwareGraphicBridgeServer):
     async def _handle_tcp(self, writer, payload: dict[str, Any]) -> None:
         """Route TikZ messages before falling back to the raster bridge protocol."""
         message_type = str(payload.get("type", ""))
+        if message_type == "open_recent_graphic":
+            relative = str(payload.get("path", ""))
+            if Path(relative).suffix.lower() in {".tex", ".tikz"}:
+                try:
+                    await self._send_tikz_open(writer, self._resolve_tikz(relative))
+                except (OSError, ValueError):
+                    await self._send_tcp(writer, {
+                        "type": "error", "message": "Recent graphic is no longer available",
+                    })
+                return
         if message_type == "update_tikz":
             await self._update_tikz(writer, payload)
             return

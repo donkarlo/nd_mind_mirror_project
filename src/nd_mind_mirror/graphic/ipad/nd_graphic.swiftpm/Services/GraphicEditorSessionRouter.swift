@@ -18,17 +18,22 @@ final class GraphicEditorSessionRouter: ObservableObject {
     @Published private(set) var tikzSource = ""
     @Published private(set) var tikzPreviewImage: UIImage?
     @Published private(set) var tikzStatus = ""
+    @Published private(set) var canUndoTikZ = false
+    @Published private(set) var canRedoTikZ = false
+
+    let documentNavigation = GraphicDocumentNavigationHistory()
+
+    func navigateFromTikZ(to path: String?) {
+        guard let path else { return }
+        tikzSourceSyncScheduler.flush()
+        sendCommand?(["type": "open_recent_graphic", "path": path])
+    }
 
     private var sendCommand: (([String: Any]) -> Void)?
     private var nextRevision = 1
     private var latestRevision = 0
-    @Published private(set) var canUndoTikZ = false
-    @Published private(set) var canRedoTikZ = false
-    private var undoTikZSources: [String] = []
-    private var redoTikZSources: [String] = []
-    private var previousHistoryGroup: String?
-    private var lastGroupedEditAt = -Double.greatestFiniteMagnitude
-    private let maximumHistoryDepth = 200
+    private weak var editHistory: CanvasEditHistoryController?
+    private var restoreCanvas: ((CanvasEditHistoryController.Snapshot) -> Void)?
     private let tikzSourceSyncScheduler = TikZSourceSyncScheduler(
         updateRateHz: 20.0
     )
@@ -39,8 +44,23 @@ final class GraphicEditorSessionRouter: ObservableObject {
         sendCommand = sender
     }
 
+    func attachHistory(
+        _ history: CanvasEditHistoryController,
+        restoreCanvas: @escaping (CanvasEditHistoryController.Snapshot) -> Void
+    ) {
+        editHistory = history
+        self.restoreCanvas = restoreCanvas
+        synchronizeHistoryAvailability()
+    }
+
+    func synchronizeHistoryAvailability() {
+        canUndoTikZ = editHistory?.canUndo ?? false
+        canRedoTikZ = editHistory?.canRedo ?? false
+    }
+
     func activateImageWorkspace() {
         workspace = .image
+        synchronizeHistoryAvailability()
     }
 
     func openTikZ(
@@ -49,57 +69,60 @@ final class GraphicEditorSessionRouter: ObservableObject {
         previewPNGBase64: String?,
         message: String? = nil
     ) {
+        documentNavigation.recordOpened(path: path)
         tikzSourceSyncScheduler.cancel()
         latestRevision = 0
-        undoTikZSources.removeAll()
-        redoTikZSources.removeAll()
-        previousHistoryGroup = nil
-        refreshHistoryAvailability()
         tikzPath = path
         tikzSource = source
+        editHistory?.setCurrentTikZ(path: path, source: source)
         applyPreview(previewPNGBase64)
         tikzStatus = message ?? "Live — \(path)"
         workspace = .tikz
+        synchronizeHistoryAvailability()
     }
 
     func updateTikZSource(_ source: String, historyGroup: String? = nil) {
-        guard tikzPath?.isEmpty == false, source != tikzSource else { return }
-        let now = ProcessInfo.processInfo.systemUptime
-        let isContinuation = historyGroup != nil
-            && historyGroup == previousHistoryGroup
-            && now - lastGroupedEditAt < 0.55
-        if !isContinuation {
-            undoTikZSources.append(tikzSource)
-            if undoTikZSources.count > maximumHistoryDepth {
-                undoTikZSources.removeFirst()
-            }
+        guard let path = tikzPath, !path.isEmpty, source != tikzSource else { return }
+        guard editHistory?.recordTikZ(
+            path: path,
+            source: source,
+            historyGroup: historyGroup
+        ) != false else {
+            return
         }
-        redoTikZSources.removeAll()
-        previousHistoryGroup = historyGroup
-        lastGroupedEditAt = now
-        refreshHistoryAvailability()
+        synchronizeHistoryAvailability()
         applyLocalTikZSource(source)
     }
 
     func undoTikZ() {
-        guard let prior = undoTikZSources.popLast() else { return }
-        redoTikZSources.append(tikzSource)
-        previousHistoryGroup = nil
-        refreshHistoryAvailability()
-        applyLocalTikZSource(prior)
+        guard let state = editHistory?.undo() else { return }
+        applyHistoryState(state)
     }
 
     func redoTikZ() {
-        guard let next = redoTikZSources.popLast() else { return }
-        undoTikZSources.append(tikzSource)
-        previousHistoryGroup = nil
-        refreshHistoryAvailability()
-        applyLocalTikZSource(next)
+        guard let state = editHistory?.redo() else { return }
+        applyHistoryState(state)
     }
 
-    private func refreshHistoryAvailability() {
-        canUndoTikZ = !undoTikZSources.isEmpty
-        canRedoTikZ = !redoTikZSources.isEmpty
+    func applyHistoryState(_ state: CanvasEditHistoryController.EditState) {
+        let tikzChanged = state.tikzPath != tikzPath
+            || state.tikzSource != tikzSource
+        if let path = state.tikzPath, let source = state.tikzSource {
+            tikzPath = path
+            tikzSource = source
+            if tikzChanged {
+                applyLocalTikZSource(source)
+            }
+        } else {
+            tikzPath = nil
+            tikzSource = ""
+        }
+
+        if let snapshot = state.canvas {
+            restoreCanvas?(snapshot)
+        }
+        workspace = state.workspace == .canvas ? .image : .tikz
+        synchronizeHistoryAvailability()
     }
 
     private func applyLocalTikZSource(_ source: String) {
@@ -130,9 +153,7 @@ final class GraphicEditorSessionRouter: ObservableObject {
         clientRevision: Int?,
         message: String?
     ) {
-        if let path, !path.isEmpty {
-            tikzPath = path
-        }
+        if let path, path != tikzPath { return }
 
         let revision = clientRevision ?? 0
         let responseIsCurrent = revision == 0 || revision >= latestRevision
@@ -164,15 +185,12 @@ final class GraphicEditorSessionRouter: ObservableObject {
     func closeTikZ() {
         tikzSourceSyncScheduler.flush()
         workspace = .image
-        undoTikZSources.removeAll()
-        redoTikZSources.removeAll()
-        previousHistoryGroup = nil
-        refreshHistoryAvailability()
         tikzPath = nil
         tikzSource = ""
         tikzPreviewImage = nil
         tikzStatus = ""
         latestRevision = 0
+        synchronizeHistoryAvailability()
     }
 
     private func sendLatestTikZSource() {
