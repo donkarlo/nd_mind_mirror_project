@@ -11,24 +11,6 @@ from nd_mind_mirror.ui.editor.base.text_editor import TextEditor
 class SourceTabIndentationController:
     """Normalize source Tab and Backtab behavior around each editor's configured tab size."""
 
-    _installed = False
-
-    @classmethod
-    def install(cls) -> None:
-        """Patch the shared TextEditor key handler once for all source-editor subclasses."""
-        if cls._installed:
-            return
-
-        original_key_press = TextEditor.keyPressEvent
-
-        def key_press(editor: TextEditor, event: QKeyEvent) -> None:
-            if cls._handle_tab_key(editor, event):
-                return
-            original_key_press(editor, event)
-
-        TextEditor.keyPressEvent = key_press
-        cls._installed = True
-
     @classmethod
     def _handle_tab_key(cls, editor: TextEditor, event: QKeyEvent) -> bool:
         """Indent or outdent by one configured space unit when Tab/Backtab is pressed."""

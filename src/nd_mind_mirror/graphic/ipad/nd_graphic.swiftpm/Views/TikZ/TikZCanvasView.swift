@@ -62,11 +62,9 @@ struct TikZCanvasView: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let canvas = fittedCanvas(in: proxy.size)
+            let canvas = logicalCanvasSize
 
-            ZStack {
-                Color(uiColor: .secondarySystemBackground)
-
+            ScrollView([.horizontal, .vertical]) {
                 ZStack {
                     Color.white
 
@@ -389,7 +387,9 @@ struct TikZCanvasView: View {
                 .coordinateSpace(name: Self.coordinateSpaceName)
                 .clipped()
                 .shadow(radius: 4, y: 2)
+                .frame(minWidth: proxy.size.width, minHeight: proxy.size.height)
             }
+            .background(Color(uiColor: .secondarySystemBackground))
         }
     }
 
@@ -463,21 +463,6 @@ struct TikZCanvasView: View {
             y: min(start.y, current.y),
             width: abs(current.x - start.x),
             height: abs(current.y - start.y)
-        )
-    }
-
-    private func fittedCanvas(in available: CGSize) -> CGSize {
-        let logicalWidth = max(logicalCanvasSize.width, 64)
-        let logicalHeight = max(logicalCanvasSize.height, 64)
-        let aspect = logicalWidth / logicalHeight
-        let widthFromHeight = available.height * aspect
-
-        if widthFromHeight <= available.width {
-            return CGSize(width: widthFromHeight, height: available.height)
-        }
-        return CGSize(
-            width: available.width,
-            height: available.width / aspect
         )
     }
 }

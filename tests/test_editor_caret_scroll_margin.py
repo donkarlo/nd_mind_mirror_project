@@ -31,7 +31,7 @@ def test_scroll_margin_is_visual_only_and_keeps_caret_above_bottom() -> None:
     assert "_CARET_RESERVE_RATIO = 0.22" in controller
     assert "frame_format.setBottomMargin(target_margin)" in controller
     assert "QSignalBlocker(editor)" in controller
-    assert "QSignalBlocker(document)" in controller
+    assert "QSignalBlocker(document)" not in controller
     assert "document.setModified(was_modified)" in controller
     assert "cursor_rect.bottom() - lower_limit" in controller
     assert "scrollbar.setValue(target)" in controller

@@ -1825,6 +1825,7 @@ class MainWindow(Window):
         line: int,
         column: int,
     ) -> None:
+        self._structure_panel.set_current_line(max(int(line), 1))
         self._request_preview_source_position(path, line, column)
 
     def _request_preview_source_position(

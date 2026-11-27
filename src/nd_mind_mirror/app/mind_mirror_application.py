@@ -17,9 +17,7 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
 from nd_mind_mirror.graphic.ipad.package_builder import IpadPackageBuilder
 from nd_mind_mirror.ui.icon.mind_mirror_icon import build_mind_mirror_icon
-from nd_mind_mirror.ui.window.main.editor_interaction_enhancements import (
-    EditorInteractionEnhancements,
-)
+from nd_mind_mirror.app.filtered_terminal_stream import FilteredTerminalStream
 from nd_mind_mirror.ui.window.main.persistent_editor_visuals import (
     PersistentEditorVisuals,
 )
@@ -591,7 +589,7 @@ class MindMirrorApplication(QApplication):
     def run(cls, argv: list[str]) -> int:
         """Refresh the iPad package, create Qt, show EnhancedMainWindow, and return the event-loop exit code."""
         _refresh_ipad_package()
-        EditorInteractionEnhancements.install()
+        FilteredTerminalStream.install()
         PersistentEditorVisuals.install()
         _MainWindowLayoutAndExportFixes.install()
         LateRuntimeFixes.install_class_patches()

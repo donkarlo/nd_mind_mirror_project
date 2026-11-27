@@ -83,15 +83,15 @@ class LargeLatexEditor(IncrementalLargeLatexEditor):
         self._source_buffer.select_around_position(position)
         self._change_generation += 1
         self._canonical_modified = True
-        self._source_materialization_stale = False
-        if self._source_buffer.is_windowed:
+        self._source_materialization_stale = self.edit_mode == "visual"
+        if self._source_materialization_stale:
+            self.document().setModified(True)
+        elif self._source_buffer.is_windowed:
             self._load_visible_window(canonical_modified=True)
         else:
             self._load_complete_source(canonical_modified=True)
 
         self._visual_dirty = True
-        if self._edit_mode == "visual":
-            self._refresh_visual_projection()
         self.content_changed.emit(canonical)
         self.modification_changed.emit(True)
 
@@ -254,13 +254,11 @@ class LargeLatexEditor(IncrementalLargeLatexEditor):
     ) -> None:
         self._source_window_loading = True
         editor_blocker = QSignalBlocker(self)
-        document_blocker = QSignalBlocker(self.document())
         try:
             QTextEdit.setPlainText(self, str(source))
             self.apply_line_height(self._line_height_percent)
             self.document().setModified(bool(modified))
         finally:
-            del document_blocker
             del editor_blocker
             self._source_window_loading = False
 

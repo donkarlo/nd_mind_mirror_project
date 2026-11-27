@@ -149,6 +149,7 @@ class LatexVisualEditor(QTextEdit):
         self.setStyleSheet(
             "QTextEdit { background: #ffffff; border: 0; padding: 0; }"
         )
+        self._body_ends_with_newline = False
         self._prefix = ""
         self._source_path: Path | None = None
         self._suffix = ""
@@ -416,6 +417,7 @@ class LatexVisualEditor(QTextEdit):
         self._update_emit_interval()
         self.clear()
         self._prefix, body, self._suffix = self._split_document(source)
+        self._body_ends_with_newline = body.endswith("\n")
         body_start_line = self._prefix.count("\n") + 1
 
         cursor = self.textCursor()
@@ -794,15 +796,13 @@ class LatexVisualEditor(QTextEdit):
             block = block.next()
 
         close_lists(0)
-        body = "\n".join(body_lines).strip("\n")
+        return self.assemble_source(body_lines)
 
-        if self._prefix:
-            prefix = self._prefix.rstrip()
-            suffix = self._suffix.lstrip()
-            if body:
-                return f"{prefix}\n\n{body}\n\n{suffix}"
-            return f"{prefix}\n{suffix}"
-        return body
+    def assemble_source(self, body_lines: list[str]) -> str:
+        """Preserve document delimiters and the line ending omitted by splitlines."""
+        body = "\n".join(body_lines)
+        ending = "\n" if self._body_ends_with_newline else ""
+        return self._prefix + body + ending + self._suffix
 
     def toggle_bold(self) -> None:
         cursor = self.textCursor()

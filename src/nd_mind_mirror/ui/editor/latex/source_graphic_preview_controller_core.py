@@ -267,7 +267,6 @@ class SourceGraphicPreviewController(QObject):
         document = editor.document()
         was_modified = document.isModified()
         editor_blocker = QSignalBlocker(editor)
-        document_blocker = QSignalBlocker(document)
         try:
             block = document.begin()
             while block.isValid():
@@ -282,7 +281,6 @@ class SourceGraphicPreviewController(QObject):
                 block = block.next()
             document.setModified(was_modified)
         finally:
-            del document_blocker
             del editor_blocker
 
     @staticmethod
@@ -295,7 +293,6 @@ class SourceGraphicPreviewController(QObject):
         document = editor.document()
         was_modified = document.isModified()
         editor_blocker = QSignalBlocker(editor)
-        document_blocker = QSignalBlocker(document)
         try:
             for source_position, height in reservations.items():
                 block = document.findBlock(max(int(source_position), 0))
@@ -311,7 +308,6 @@ class SourceGraphicPreviewController(QObject):
                 cursor.setBlockFormat(block_format)
             document.setModified(was_modified)
         finally:
-            del document_blocker
             del editor_blocker
 
     @staticmethod

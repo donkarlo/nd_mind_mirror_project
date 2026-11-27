@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from PySide6.QtGui import QTextCursor
 
+from nd_mind_mirror.core.document.source_text_difference import SourceTextDifference
+
 from nd_mind_mirror.ui.editor.latex.core.latex_editor_core import (
     LatexEditor as CoreLatexEditor,
 )
@@ -43,6 +45,24 @@ class ModeIsolatedLatexEditor(CoreLatexEditor):
         else:
             self._visual_source_cache = None
             self._resume_source_presentation()
+
+    def apply_history_source(self, source: str, location: tuple[int, int]) -> None:
+        """Update the canonical text and its active Visual cache together."""
+        if self.edit_mode == "visual":
+            self._visual_source_cache = source
+        current = self.document().toPlainText()
+        change = SourceTextDifference.between(current, source)
+        cursor = QTextCursor(self.document())
+        cursor.beginEditBlock()
+        cursor.setPosition(len(current[:change.start].encode("utf-16-le")) // 2)
+        cursor.setPosition(
+            len(current[:change.old_end].encode("utf-16-le")) // 2,
+            QTextCursor.MoveMode.KeepAnchor,
+        )
+        cursor.insertText(source[change.start:change.new_end])
+        cursor.endEditBlock()
+        self.document().setModified(True)
+        self._visual_dirty = True
 
     def _suspend_source_presentation(self) -> None:
         """Suspend Source-only presentation and maintenance while Visual is active."""
@@ -94,10 +114,8 @@ class ModeIsolatedLatexEditor(CoreLatexEditor):
         if updated == current:
             return
 
-        prefix = self._common_prefix_length(current, updated)
-        suffix = self._common_suffix_length(current, updated, prefix)
-        current_end = len(current) - suffix
-        updated_end = len(updated) - suffix
+        change = SourceTextDifference.between(current, updated)
+        prefix, current_end, updated_end = change.start, change.old_end, change.new_end
 
         self._syncing_from_visual = True
         self._syncing_cursor_views = True
@@ -138,33 +156,3 @@ class ModeIsolatedLatexEditor(CoreLatexEditor):
         if self.edit_mode == "visual" and self._visual_source_cache is not None:
             return str(self._visual_source_cache)
         return str(super().toPlainText())
-
-    @staticmethod
-    def _common_prefix_length(left: str, right: str) -> int:
-        """Return the unchanged prefix length using bounded chunk comparisons."""
-        limit = min(len(left), len(right))
-        index = 0
-        chunk = 4096
-        while index + chunk <= limit and left[index : index + chunk] == right[index : index + chunk]:
-            index += chunk
-        while index < limit and left[index] == right[index]:
-            index += 1
-        return index
-
-    @staticmethod
-    def _common_suffix_length(left: str, right: str, prefix: int) -> int:
-        """Return the unchanged suffix length without overlapping the common prefix."""
-        left_remaining = len(left) - int(prefix)
-        right_remaining = len(right) - int(prefix)
-        limit = min(left_remaining, right_remaining)
-        index = 0
-        chunk = 4096
-        while (
-            index + chunk <= limit
-            and left[len(left) - index - chunk : len(left) - index]
-            == right[len(right) - index - chunk : len(right) - index]
-        ):
-            index += chunk
-        while index < limit and left[-index - 1] == right[-index - 1]:
-            index += 1
-        return index

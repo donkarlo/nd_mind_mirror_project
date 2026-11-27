@@ -26,6 +26,9 @@ class CaretScrollMarginController(QObject):
             else 0.0
         )
 
+        self._refresh_timer = QTimer(self)
+        self._refresh_timer.setSingleShot(True)
+        self._refresh_timer.timeout.connect(self._refresh)
         editor.installEventFilter(self)
         self._viewport.installEventFilter(self)
         editor.cursorPositionChanged.connect(self._schedule_refresh)
@@ -35,8 +38,8 @@ class CaretScrollMarginController(QObject):
 
     def eventFilter(self, watched, event) -> bool:
         """Refresh the visual scroll margin when the editor geometry changes."""
-        editor = self._editor
-        viewport = self._viewport
+        editor = getattr(self, "_editor", None)
+        viewport = getattr(self, "_viewport", None)
         if editor is None or viewport is None:
             return False
 
@@ -58,11 +61,11 @@ class CaretScrollMarginController(QObject):
     def _schedule_refresh(self) -> None:
         if self._editor is None:
             return
-        QTimer.singleShot(0, self._refresh)
+        self._refresh_timer.start(0)
 
     def _refresh(self) -> None:
-        editor = self._editor
-        viewport = self._viewport
+        editor = getattr(self, "_editor", None)
+        viewport = getattr(self, "_viewport", None)
         if editor is None or viewport is None:
             return
         self._apply_bottom_space(editor, viewport)
@@ -89,14 +92,13 @@ class CaretScrollMarginController(QObject):
             return
 
         was_modified = document.isModified()
+        # Keep document signals enabled for Qt layout invalidation.
         editor_blocker = QSignalBlocker(editor)
-        document_blocker = QSignalBlocker(document)
         try:
             frame_format.setBottomMargin(target_margin)
             root_frame.setFrameFormat(frame_format)
             document.setModified(was_modified)
         finally:
-            del document_blocker
             del editor_blocker
 
     def _keep_caret_above_bottom(

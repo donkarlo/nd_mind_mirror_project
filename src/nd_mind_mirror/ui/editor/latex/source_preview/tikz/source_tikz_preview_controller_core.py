@@ -338,7 +338,6 @@ class SourceTikZPreviewController(QObject):
 
         was_modified = document.isModified()
         editor_blocker = QSignalBlocker(editor)
-        document_blocker = QSignalBlocker(document)
         try:
             for block in tuple(self._reserved_blocks.values()):
                 if block is None or not block.isValid():
@@ -356,7 +355,6 @@ class SourceTikZPreviewController(QObject):
             pass
         finally:
             self._reserved_blocks.clear()
-            del document_blocker
             del editor_blocker
 
     def _apply_reserved_space(
@@ -376,7 +374,6 @@ class SourceTikZPreviewController(QObject):
 
         was_modified = document.isModified()
         editor_blocker = QSignalBlocker(editor)
-        document_blocker = QSignalBlocker(document)
         try:
             for position, height in reservations.items():
                 block = document.findBlock(int(position))
@@ -391,7 +388,6 @@ class SourceTikZPreviewController(QObject):
         except RuntimeError:
             return
         finally:
-            del document_blocker
             del editor_blocker
 
     def _widget(self, index: int, parent) -> SourceTikZPreviewWidget:

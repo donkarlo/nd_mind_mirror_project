@@ -40,8 +40,6 @@ class WorkspaceReferenceController:
     _original_recursive_target: Callable | None = None
     _original_visual_graphic: Callable | None = None
     _original_visual_raw_text: Callable | None = None
-    _original_panel_bold: Callable | None = None
-    _original_key_press: Callable | None = None
     _original_delete: Callable | None = None
 
     @classmethod
@@ -52,7 +50,6 @@ class WorkspaceReferenceController:
         cls._install_renderer()
         cls._install_recursive_input()
         cls._install_visual()
-        cls._install_ctrl_b()
         cls._install_delete()
         cls._installed = True
 
@@ -272,38 +269,6 @@ class WorkspaceReferenceController:
             return True
         except (AttributeError, RuntimeError, TypeError, ValueError):
             return False
-
-    @classmethod
-    def _install_ctrl_b(cls) -> None:
-        """Open a local reference with Ctrl+B before falling back to bold formatting."""
-        cls._original_panel_bold = EditorPanel.bold_current_selection
-        cls._original_key_press = LatexEditor.keyPressEvent
-
-        def panel_bold(panel: EditorPanel) -> None:
-            editor = panel.current_editor()
-            if isinstance(editor, LatexEditor) and cls._open_reference(editor):
-                return
-            cls._original_panel_bold(panel)
-
-        def key_press(editor: LatexEditor, event) -> None:
-            ctrl_b = (
-                event.key() == Qt.Key.Key_B
-                and bool(event.modifiers() & Qt.KeyboardModifier.ControlModifier)
-                and not bool(
-                    event.modifiers()
-                    & (
-                        Qt.KeyboardModifier.AltModifier
-                        | Qt.KeyboardModifier.MetaModifier
-                    )
-                )
-            )
-            if ctrl_b and cls._open_reference(editor):
-                event.accept()
-                return
-            cls._original_key_press(editor, event)
-
-        EditorPanel.bold_current_selection = panel_bold
-        LatexEditor.keyPressEvent = key_press
 
     @classmethod
     def _install_delete(cls) -> None:

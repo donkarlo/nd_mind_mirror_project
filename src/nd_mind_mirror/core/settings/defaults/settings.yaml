@@ -118,3 +118,5 @@ graphic:
   bridge_token: ""
   auto_start_bridge: true
 
+python:
+  virtual_environment: ~/phd-venv

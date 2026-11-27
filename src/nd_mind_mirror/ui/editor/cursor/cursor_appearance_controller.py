@@ -29,6 +29,9 @@ class CursorAppearanceController(QObject):
         self._blink_timer = QTimer(self)
         self._blink_timer.timeout.connect(self._toggle_blink)
 
+        self._refresh_timer = QTimer(self)
+        self._refresh_timer.setSingleShot(True)
+        self._refresh_timer.timeout.connect(self._refresh)
         editor.installEventFilter(self)
         self._viewport.installEventFilter(self)
         editor.cursorPositionChanged.connect(self._on_cursor_changed)
@@ -66,8 +69,8 @@ class CursorAppearanceController(QObject):
 
     def eventFilter(self, watched, event) -> bool:
         """Keep the configured caret alive only while its editor still exists."""
-        editor = self._editor
-        viewport = self._viewport
+        editor = getattr(self, "_editor", None)
+        viewport = getattr(self, "_viewport", None)
         if editor is None or viewport is None:
             return False
 
@@ -82,7 +85,7 @@ class CursorAppearanceController(QObject):
             elif event_type == QEvent.Type.Show:
                 self._blink_visible = True
                 self._restart_blink()
-                QTimer.singleShot(0, self._refresh)
+                self._refresh_timer.start(0)
             elif event_type == QEvent.Type.Hide:
                 self._blink_timer.stop()
                 self._overlay.hide()
@@ -90,13 +93,13 @@ class CursorAppearanceController(QObject):
                 QEvent.Type.FontChange,
                 QEvent.Type.LayoutRequest,
             }:
-                QTimer.singleShot(0, self._refresh)
+                self._refresh_timer.start(0)
         elif watched is viewport and event_type in {
             QEvent.Type.Resize,
             QEvent.Type.Show,
             QEvent.Type.Hide,
         }:
-            QTimer.singleShot(0, self._refresh)
+            self._refresh_timer.start(0)
         return super().eventFilter(watched, event)
 
     def _hide_native_caret(self) -> None:

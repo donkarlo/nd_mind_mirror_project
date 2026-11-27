@@ -4,6 +4,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QTimer
 
+from nd_mind_mirror.ui.window.main.python_script_runner import PythonScriptRunner
 from nd_mind_mirror.ui.editor.latex.readable_source_latex_preview_controller import (
     ReadableSourceLatexPreviewController,
 )
@@ -323,6 +324,7 @@ class EnhancedMainWindow(BaseEnhancedMainWindow):
 
     def _replace_navigator_context_controller(self) -> None:
         """Install the search-aware Navigator context controller."""
+        self._python_runner = PythonScriptRunner(self)
         existing = getattr(self, "_navigator_context_controller", None)
         self._navigator_context_controller = (
             SearchAwareNavigatorMultiPathContextController.replace(
@@ -331,11 +333,13 @@ class EnhancedMainWindow(BaseEnhancedMainWindow):
                 pin_callback=self._pin_navigator_path,
                 file_search_callback=self._show_file_search_from_navigator,
                 text_search_callback=self._show_text_search_from_navigator,
+                python_run_action=self._python_runner.add_action,
             )
         )
 
     def decorate_editor_menu(self, menu, path: Path) -> None:
         """Append Navigator document actions to an editor context menu."""
+        self._python_runner.add_action(menu, path)
         self._navigator_context_controller.append_document_menu(menu, path)
 
     def _show_file_search_from_navigator(self, path: Path) -> None:

@@ -53,6 +53,14 @@ class WindowedLatexVisualEditor(LatexVisualEditor):
             focus_line=focus_line,
         )
 
+    def load_history_source(self, source, source_path, location) -> None:
+        """Rebuild once around the actual changed line, not the old viewport."""
+        self._scroll_timer.stop()
+        self._emit_timer.stop()
+        self._load_source_at_line(source, source_path, focus_line=location[0])
+        self.go_to_source_location(*location, align_top=False)
+        self._scroll_timer.stop()
+
     def serialized_source(self) -> str:
         """Serialize Visual edits back into the untouched complete source."""
         serialized = super().serialized_source()
@@ -195,7 +203,11 @@ class WindowedLatexVisualEditor(LatexVisualEditor):
     def _rewindow_to_line(self, line_number: int) -> None:
         if not self._source_window.virtualized or self._rewindowing:
             return
-        full_source = self.serialized_source()
+        self.flush_pending_source_change()
+        full_source = (
+            self.serialized_source() if self.document().isModified()
+            else self._source_window.full_source
+        )
         source_path = self._source_window.source_path or self._source_path
         self._load_source_at_line(
             full_source,

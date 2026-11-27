@@ -115,11 +115,4 @@ class LatexVisualDocumentSerializer:
             block = block.next()
 
         close_lists(0)
-        body = "\n".join(body_lines).strip("\n")
-        if self._editor._prefix:
-            prefix = self._editor._prefix.rstrip()
-            suffix = self._editor._suffix.lstrip()
-            if body:
-                return f"{prefix}\n\n{body}\n\n{suffix}"
-            return f"{prefix}\n{suffix}"
-        return body
+        return self._editor.assemble_source(body_lines)

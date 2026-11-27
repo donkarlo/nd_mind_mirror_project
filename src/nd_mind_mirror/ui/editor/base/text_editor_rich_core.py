@@ -17,6 +17,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QApplication, QTextEdit
 
+from nd_mind_mirror.ui.editor.base.source_line_commands import SourceLineCommands
 from nd_mind_mirror.ui.editor.decoration.editor_decoration_properties import (
     EditorDecorationProperties,
 )
@@ -65,9 +66,12 @@ class TextEditor(QTextEdit):
         self.setFont(font)
         self._update_tab_stop_distance()
 
-        self.cursorPositionChanged.connect(
-            self._highlight_current_line
-        )
+        # Cursor notifications can arrive during QTextDocument layout changes.
+        # Apply selections after the current event has completed.
+        self._selection_refresh_timer = QTimer(self)
+        self._selection_refresh_timer.setSingleShot(True)
+        self._selection_refresh_timer.timeout.connect(self._highlight_current_line)
+        self.cursorPositionChanged.connect(self._schedule_selection_refresh)
 
         self._block_layout_timer = QTimer(self)
         self._block_layout_timer.setSingleShot(True)
@@ -127,6 +131,11 @@ class TextEditor(QTextEdit):
             event.accept()
             return True
 
+        if key == Qt.Key.Key_D and not shift:
+            self._duplicate_current_line()
+            event.accept()
+            return True
+
         cursor = self.textCursor()
         if cursor.hasSelection():
             return False
@@ -141,14 +150,12 @@ class TextEditor(QTextEdit):
             event.accept()
             return True
 
-        if key == Qt.Key.Key_D and not shift:
-            self._duplicate_current_line()
-            event.accept()
-            return True
-
         return False
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
+        from nd_mind_mirror.ui.window.main.source_tab_indentation_controller import SourceTabIndentationController
+        if SourceTabIndentationController._handle_tab_key(self, event):
+            return
         if self._handle_common_editor_shortcut(event):
             return
         super().keyPressEvent(event)
@@ -201,27 +208,7 @@ class TextEditor(QTextEdit):
         self.setTextCursor(restored)
 
     def _duplicate_current_line(self) -> None:
-        cursor = self.textCursor()
-        block = cursor.block()
-        if not block.isValid():
-            return
-
-        text = block.text()
-        column = cursor.positionInBlock()
-        insertion = QTextCursor(block)
-        insertion.movePosition(QTextCursor.MoveOperation.EndOfBlock)
-        insertion.beginEditBlock()
-        insertion.insertText("\n" + text)
-        insertion.endEditBlock()
-
-        duplicated = block.next()
-        if duplicated.isValid():
-            restored = QTextCursor(duplicated)
-            restored.setPosition(
-                duplicated.position() + min(max(column, 0), len(text))
-            )
-            self.setTextCursor(restored)
-            self.ensureCursorVisible()
+        SourceLineCommands.duplicate(self)
 
     def apply_font_preferences(
         self,
@@ -619,8 +606,9 @@ class TextEditor(QTextEdit):
                 block_format.setLeftMargin(0.0)
                 block_format.setTextIndent(0.0)
 
-        cursor = QTextCursor(block)
-        cursor.setBlockFormat(block_format)
+        if block_format != block.blockFormat():
+            cursor = QTextCursor(block)
+            cursor.setBlockFormat(block_format)
 
     def _indent_width_pixels(
         self,
@@ -816,7 +804,12 @@ class TextEditor(QTextEdit):
         self._search_highlight_ranges = []
         self._highlight_current_line()
 
+    def _schedule_selection_refresh(self) -> None:
+        """Coalesce cursor notifications outside native document updates."""
+        self._selection_refresh_timer.start(0)
+
     def _highlight_current_line(self) -> None:
+        self._selection_refresh_timer.stop()
         selections = [
             selection
             for selection in self.extraSelections()
@@ -836,8 +829,9 @@ class TextEditor(QTextEdit):
                 QTextFormat.Property.FullWidthSelection,
                 True,
             )
-            selection.cursor = self.textCursor()
-            selection.cursor.clearSelection()
+            cursor = self.textCursor()
+            cursor.clearSelection()
+            selection.cursor = cursor
             selections.append(selection)
 
         document_limit = max(self.document().characterCount() - 1, 0)

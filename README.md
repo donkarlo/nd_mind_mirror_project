@@ -10,7 +10,11 @@ This README describes the active functional project: desktop Python/PySide6 sour
 
 ### Workspace and Navigator
 
+- In text source editors, including YAML, press **Ctrl+D** to duplicate the current line or **Ctrl+Shift+D** to delete it.
+- Right-click a Python file in Navigator or its editor and choose **Run Python** (green triangle). Mind Mirror saves pending edits to that script and opens an interactive Ubuntu terminal in its directory. Set `python.virtual_environment` in `settings.yaml` to the environment directory (default `~/phd-venv`).
+
 - Configurable workspace/search root.
+- Click **Refresh file navigator** beside the collapse and restore buttons to reload the file tree while retaining existing selections and expanded folders.
 - Navigator follows the active tab and reveals/highlights the corresponding file.
 - Every normal left-click in Source or Visual recenters the represented file vertically and horizontally in Navigator with the persistent blue/white selection. Clicking an `\includegraphics`/`\includepdf` reference in Source, or a rendered graphic in Visual, selects and centers that referenced image/PDF file instead of the surrounding `.tex` file.
 - Create, rename, drag/move, and active-tab reveals remain deterministic; Source/Visual clicks intentionally force a centered reveal even when the same Navigator row is already selected.

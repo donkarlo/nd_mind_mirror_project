@@ -1,7 +1,9 @@
 """Add explicit Collapse and Restore Previous State controls to Navigator and Structure trees."""
 
+from collections.abc import Callable
+
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QHBoxLayout, QToolButton, QTreeWidgetItem, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QStyle, QToolButton, QTreeWidgetItem, QWidget
 
 
 class TreeStateToggleController:
@@ -33,6 +35,15 @@ class TreeStateToggleController:
         )
         self._restore_button.clicked.connect(self.restore)
         self._install_header()
+
+    def add_refresh_button(self, refresh: Callable[[], None]) -> None:
+        """Place the filesystem refresh action beside the tree controls."""
+        button = QToolButton(self._header)
+        button.setIcon(button.style().standardIcon(QStyle.StandardPixmap.SP_BrowserReload))
+        button.setToolTip("Refresh file navigator")
+        button.setAccessibleName("Refresh file navigator")
+        button.clicked.connect(lambda: refresh())
+        self._header.layout().addWidget(button)
 
     def toggle(self) -> None:
         """Preserve backward compatibility by collapsing first and restoring when a state already exists."""

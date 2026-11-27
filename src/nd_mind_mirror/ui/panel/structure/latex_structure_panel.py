@@ -588,8 +588,10 @@ class LatexStructurePanel(Panel):
 
     def set_current_line(self, line_number: int) -> None:
         """Highlight the deepest structure item containing the cursor line."""
-        self._current_line = max(int(line_number), 1)
-        self._apply_current_line_highlight()
+        line = max(int(line_number), 1)
+        if line != self._current_line:
+            self._current_line = line
+            self._apply_current_line_highlight()
 
     def _all_items_in_source_order(self) -> list[QTreeWidgetItem]:
         items: list[QTreeWidgetItem] = []

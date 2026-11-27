@@ -12,6 +12,12 @@ class YamlSettings(BaseYamlSettings):
     """Expose editor appearance, Preview profiles, and document templates."""
 
     @property
+    def python_virtual_environment(self) -> Path:
+        value = self._get("python", "virtual_environment", default="~/phd-venv")
+        directory = value.strip() if isinstance(value, str) else ""
+        return self._resolve_settings_relative_path(directory or "~/phd-venv")
+
+    @property
     def editor_cursor_color(self) -> str:
         value = str(
             self._get("editor", "cursor_color", default="#202124")

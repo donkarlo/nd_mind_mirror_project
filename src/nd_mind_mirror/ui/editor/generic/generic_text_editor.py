@@ -6,6 +6,7 @@ import re
 from PySide6.QtCore import QMimeData, Qt, QTimer, Signal
 from PySide6.QtGui import QKeyEvent
 
+from nd_mind_mirror.ui.window.main.logical_line_number_overlay import LogicalLineNumberOverlay
 from nd_mind_mirror.core.settings.yaml.yaml_settings import YamlSettings
 from nd_mind_mirror.ui.editor.base.text_editor import TextEditor
 from nd_mind_mirror.ui.editor.bibliography.bibtex_integrity_controller import (
@@ -58,6 +59,8 @@ class GenericTextEditor(TextEditor):
             self.modification_changed.emit
         )
 
+        self._nd_logical_line_numbers = LogicalLineNumberOverlay(self)
+
     @property
     def source_path(self) -> Path:
         return self._source_path
@@ -102,6 +105,18 @@ class GenericTextEditor(TextEditor):
             current_line_highlight=app_settings.editor_current_line_highlight,
             cursor_width=app_settings.editor_cursor_width,
         )
+
+    def contextMenuEvent(self, event) -> None:
+        decorate = getattr(self.window(), "decorate_editor_menu", None)
+        if self.source_path.suffix.lower() != ".py" or decorate is None:
+            super().contextMenuEvent(event)
+            return
+        menu = self.createStandardContextMenu(event.pos())
+        try:
+            decorate(menu, self.source_path)
+            menu.exec(event.globalPos())
+        finally:
+            menu.deleteLater()
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
         if (

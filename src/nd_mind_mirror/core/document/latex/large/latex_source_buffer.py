@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from bisect import bisect_right
 
+from nd_mind_mirror.core.document.source_text_difference import SourceTextDifference
+
 
 class LatexSourceBuffer:
     """Store canonical LaTeX source as chunks and apply edits incrementally.
@@ -14,7 +16,7 @@ class LatexSourceBuffer:
     def __init__(self, threshold_chars: int, window_chars: int) -> None:
         self._threshold_chars = max(int(threshold_chars), 1)
         self._window_chars = max(int(window_chars), 8_000)
-        self._chunk_chars = max(8_000, min(self._window_chars // 2, 24_000))
+        self._chunk_chars = max(2_000, min(self._window_chars // 4, 8_000))
         self._chunks: list[str] = [""]
         self._newline_counts: list[int] = [0]
         self._char_offsets: list[int] = [0, 0]
@@ -210,15 +212,8 @@ class LatexSourceBuffer:
         if value == current:
             return False
 
-        prefix = self._common_prefix_length(current, value)
-        suffix = self._common_suffix_length(current, value, prefix)
-        current_end = len(current) - suffix
-        value_end = len(value) - suffix
-        self.apply_full_edit(
-            prefix,
-            current_end - prefix,
-            value[prefix:value_end],
-        )
+        change = SourceTextDifference.between(current, value)
+        self.apply_full_edit(change.start, change.old_end - change.start, value[change.start:change.new_end])
         return True
 
     def select_around_line(self, line_number: int) -> None:
@@ -239,7 +234,7 @@ class LatexSourceBuffer:
         target_end = min(focus + half, total)
 
         first = self._chunk_index_for_position(target_start)
-        last_index = self._chunk_index_for_position(target_end)
+        last_index = self._chunk_index_for_position(max(target_end - 1, target_start))
         last = min(last_index + 1, len(self._chunks))
 
         while (
@@ -353,41 +348,6 @@ class LatexSourceBuffer:
 
     def window_start_location(self) -> tuple[int, int]:
         return self.location_for_full_position(self.window_start)
-
-    @staticmethod
-    def _common_prefix_length(left: str, right: str) -> int:
-        limit = min(len(left), len(right))
-        index = 0
-        block = 8_192
-        while (
-            index + block <= limit
-            and left[index:index + block] == right[index:index + block]
-        ):
-            index += block
-        while index < limit and left[index] == right[index]:
-            index += 1
-        return index
-
-    @staticmethod
-    def _common_suffix_length(left: str, right: str, prefix: int) -> int:
-        limit = min(len(left), len(right)) - max(int(prefix), 0)
-        suffix = 0
-        block = 8_192
-        while suffix + block <= limit:
-            left_start = len(left) - suffix - block
-            right_start = len(right) - suffix - block
-            if (
-                left[left_start:left_start + block]
-                != right[right_start:right_start + block]
-            ):
-                break
-            suffix += block
-        while (
-            suffix < limit
-            and left[len(left) - suffix - 1] == right[len(right) - suffix - 1]
-        ):
-            suffix += 1
-        return suffix
 
     def _chunk_index_for_position(self, position: int) -> int:
         if len(self._chunks) == 1:

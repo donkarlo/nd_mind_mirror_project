@@ -329,20 +329,6 @@ class PreviewAutoFitController(QObject):
         if window is None:
             return
 
-        # Persian font binding only needs document/tab changes. Connecting it
-        # to current_view_changed rehighlighted the whole document on scrolling.
-        visual_font_controller = getattr(
-            window, "_visual_persian_font_controller", None
-        )
-        editor_panel = getattr(window, "_editor_panel", None)
-        if visual_font_controller is not None and editor_panel is not None:
-            try:
-                editor_panel.current_view_changed.disconnect(
-                    visual_font_controller._on_editor_changed
-                )
-            except (AttributeError, RuntimeError, TypeError):
-                pass
-
         # The purple SyncTeX caret is intentionally removed. Selection
         # highlighting is the only Preview edit marker.
         overlay = getattr(self._preview, "_nd_preview_caret_overlay", None)

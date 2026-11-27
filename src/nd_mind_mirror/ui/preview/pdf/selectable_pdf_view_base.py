@@ -542,7 +542,11 @@ class SelectablePdfView(QQuickWidget):
         root = self.rootObject()
         if root is None:
             return
-        root.setProperty("editHighlightText", str(text or ""))
+        value = str(text or "")
+        if any(0x0600 <= ord(c) <= 0x08FF or 0xFB50 <= ord(c) <= 0xFDFF
+               or 0xFE70 <= ord(c) <= 0xFEFF for c in value):
+            value = ""
+        root.setProperty("editHighlightText", value)
 
     def show_pdf(
         self,

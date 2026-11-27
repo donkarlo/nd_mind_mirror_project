@@ -15,6 +15,8 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QPlainTextEdit, QTextEdit
 
+from nd_mind_mirror.ui.window.main.logical_line_number_overlay import LogicalLineNumberOverlay
+from nd_mind_mirror.ui.editor.base.source_line_commands import SourceLineCommands
 from nd_mind_mirror.core.settings.yaml.yaml_settings import YamlSettings
 from nd_mind_mirror.core.yaml.formatting.yaml_formatter import YamlFormatter
 from nd_mind_mirror.ui.editor.cursor.cursor_appearance_controller import (
@@ -62,6 +64,8 @@ class YamlEditor(QPlainTextEdit):
         self.document().modificationChanged.connect(
             self.modification_changed.emit
         )
+
+        self._nd_logical_line_numbers = LogicalLineNumberOverlay(self)
 
     @property
     def source_path(self) -> Path:
@@ -343,6 +347,17 @@ class YamlEditor(QPlainTextEdit):
         from nd_mind_mirror.ui.window.main.source_tab_indentation_controller import (
             SourceTabIndentationController,
         )
+
+        control = Qt.KeyboardModifier.ControlModifier
+        if event.key() == Qt.Key.Key_D:
+            if event.modifiers() == control:
+                SourceLineCommands.duplicate(self)
+                event.accept()
+                return
+            if event.modifiers() == (control | Qt.KeyboardModifier.ShiftModifier):
+                SourceLineCommands.delete(self)
+                event.accept()
+                return
 
         if SourceTabIndentationController._handle_tab_key(self, event):
             return

@@ -166,6 +166,13 @@ class LargeLatexEditor(LatexEditor):
     ) -> None:
         if not hasattr(self, "_source_buffer") or self._source_window_loading:
             return
+        if self._applying_block_layout:
+            return
+        # Qt formatting can include its implicit final paragraph separator.
+        # A window edit must never consume the first character beyond that window.
+        remaining = max(self._source_buffer.window_end - self._source_buffer.window_start - position, 0)
+        chars_removed = min(chars_removed, remaining)
+        chars_added = min(chars_added, max(self.document().characterCount() - 1 - position, 0))
         if int(chars_removed) == 0 and int(chars_added) == 0:
             return
         if self._visible_change_is_presentation_only(
@@ -232,13 +239,11 @@ class LargeLatexEditor(LatexEditor):
         )
         self._source_window_loading = True
         editor_blocker = QSignalBlocker(self)
-        document_blocker = QSignalBlocker(self.document())
         try:
             QPlainTextEdit.setPlainText(self, self._source_buffer.source)
             self.apply_line_height(self._line_height_percent)
             self.document().setModified(modified)
         finally:
-            del document_blocker
             del editor_blocker
             self._source_window_loading = False
         self._canonical_modified = modified
@@ -259,13 +264,11 @@ class LargeLatexEditor(LatexEditor):
         )
         self._source_window_loading = True
         editor_blocker = QSignalBlocker(self)
-        document_blocker = QSignalBlocker(self.document())
         try:
             QPlainTextEdit.setPlainText(self, self._source_buffer.window_text)
             self.apply_line_height(self._line_height_percent)
             self.document().setModified(modified)
         finally:
-            del document_blocker
             del editor_blocker
             self._source_window_loading = False
         self._canonical_modified = modified

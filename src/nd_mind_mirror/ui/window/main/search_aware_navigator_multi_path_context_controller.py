@@ -25,9 +25,11 @@ class SearchAwareNavigatorMultiPathContextController(
         pin_callback=None,
         file_search_callback=None,
         text_search_callback=None,
+        python_run_action=None,
     ) -> None:
         """Initialize Navigator multi-path behavior with scoped search callbacks."""
         self._file_search_callback = file_search_callback
+        self._python_run_action = python_run_action
         self._text_search_callback = text_search_callback
         super().__init__(file_system_panel, pin_callback)
 
@@ -46,6 +48,7 @@ class SearchAwareNavigatorMultiPathContextController(
         pin_callback=None,
         file_search_callback=None,
         text_search_callback=None,
+        python_run_action=None,
     ) -> "SearchAwareNavigatorMultiPathContextController":
         """Replace the pre-multi controller exactly once during window composition."""
         if existing is not None:
@@ -68,6 +71,7 @@ class SearchAwareNavigatorMultiPathContextController(
             pin_callback=pin_callback,
             file_search_callback=file_search_callback,
             text_search_callback=text_search_callback,
+            python_run_action=python_run_action,
         )
 
     def _store_selection(self, mode: str) -> None:
@@ -167,6 +171,9 @@ class SearchAwareNavigatorMultiPathContextController(
         selected_paths = self.selected_paths()
 
         menu = QMenu(self._panel)
+
+        if self._python_run_action and len(selected_paths) == 1:
+            self._python_run_action(menu, path)
 
         copy_item = menu.addAction("Copy\tCtrl+C")
         copy_item.setEnabled(bool(selected_paths))

@@ -452,6 +452,18 @@ class LatexEditor(TextEditor):
         self.active_cursor_changed.emit()
         self.active_view_changed.emit()
 
+    def reveal_history_location(self, location: tuple[int, int]) -> None:
+        """Reveal a canonical history edit in the active projection."""
+        if self.edit_mode == "visual":
+            self._visual_editor.load_history_source(
+                self.toPlainText(), self._source_path, location
+            )
+            self._visual_dirty = False
+        else:
+            self.go_to_source_location(*location, align_top=False)
+        self.active_cursor_changed.emit()
+        self.active_view_changed.emit()
+
     def go_to_source_location(
         self, line_number: int, column: int = 1, align_top: bool = True
     ) -> None:
@@ -921,6 +933,9 @@ class LatexEditor(TextEditor):
         self.document().setModified(False)
 
     def bold_selection(self) -> bool:
+        from nd_mind_mirror.ui.window.main.workspace_reference_controller import WorkspaceReferenceController
+        if WorkspaceReferenceController._open_reference(self):
+            return True
         if self._edit_mode == "visual":
             self._visual_editor.toggle_bold()
             return True

@@ -18,7 +18,11 @@ class LatexEditor(
     # initialization before their own __init__ body runs.
     _force_visible_plain_text = False
 
-    pass
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        from nd_mind_mirror.ui.window.main.persistent_editor_visuals import PersistentEditorVisuals
+        PersistentEditorVisuals._attach_latex_features(self)
+
 
 
 __all__ = ["LatexEditor"]

@@ -70,7 +70,6 @@ class InlinePreviewSpacingManager:
 
         was_modified = document.isModified()
         editor_blocker = QSignalBlocker(editor)
-        document_blocker = QSignalBlocker(document)
         try:
             maximum = max(document.characterCount() - 1, 0)
             for placement in placements:
@@ -95,7 +94,6 @@ class InlinePreviewSpacingManager:
                 self._applied.append((QTextCursor(cursor), original))
             document.setModified(was_modified)
         finally:
-            del document_blocker
             del editor_blocker
 
     def clear(self, editor: LatexEditor) -> None:
@@ -109,7 +107,6 @@ class InlinePreviewSpacingManager:
 
         was_modified = document.isModified()
         editor_blocker = QSignalBlocker(editor)
-        document_blocker = QSignalBlocker(document)
         try:
             for cursor, original in self._applied:
                 try:
@@ -124,7 +121,6 @@ class InlinePreviewSpacingManager:
             document.setModified(was_modified)
         finally:
             self._applied.clear()
-            del document_blocker
             del editor_blocker
 
     def reset(self) -> None:
@@ -675,7 +671,6 @@ class SourceLatexPreviewController(QObject):
 
         was_modified = document.isModified()
         editor_blocker = QSignalBlocker(editor)
-        document_blocker = QSignalBlocker(document)
         try:
             for position, block in old_by_position.items():
                 if position in reservations:
@@ -701,7 +696,6 @@ class SourceLatexPreviewController(QObject):
                 new_blocks.append(block)
             document.setModified(was_modified)
         finally:
-            del document_blocker
             del editor_blocker
 
         self._reserved_blocks = new_blocks

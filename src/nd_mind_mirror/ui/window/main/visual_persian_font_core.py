@@ -111,7 +111,6 @@ class VisualPersianFontController:
         self._highlighters: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
         self._caret_controllers: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
         editor_panel.current_document_changed.connect(self._on_editor_changed)
-        editor_panel.current_view_changed.connect(self._on_editor_changed)
         self.reload()
 
     def reload(self) -> None:
@@ -138,14 +137,6 @@ class VisualPersianFontController:
             self._highlighters[visual] = highlighter
         else:
             highlighter.set_font_family(self._font_family)
-
-        source_highlighter = getattr(editor, "_highlighter", None)
-        if source_highlighter is not None:
-            source_highlighter._nd_persian_font_family = self._font_family
-            try:
-                source_highlighter.rehighlight()
-            except RuntimeError:
-                pass
 
         controller = self._caret_controllers.get(visual)
         if controller is None:
@@ -412,7 +403,7 @@ def _shared_persian_font(settings) -> str:
 def _apply_editor_preferences(editor: LatexEditor, settings) -> None:
     family = _shared_persian_font(settings)
     source_highlighter = getattr(editor, "_highlighter", None)
-    if source_highlighter is not None:
+    if source_highlighter is not None and getattr(source_highlighter, "_nd_persian_font_family", None) != family:
         source_highlighter._nd_persian_font_family = family
         try:
             source_highlighter.rehighlight()

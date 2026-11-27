@@ -2,16 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
-
-from nd_mind_mirror.ui.editor.generic.generic_text_editor import GenericTextEditor
-from nd_mind_mirror.ui.editor.latex.latex_editor import LatexEditor
-from nd_mind_mirror.ui.editor.yaml.yaml_editor import YamlEditor
 from nd_mind_mirror.ui.window.main.logical_line_number_overlay import (
     LogicalLineNumberOverlay,
-)
-from nd_mind_mirror.ui.window.main.source_tab_indentation_controller import (
-    SourceTabIndentationController,
 )
 
 
@@ -33,29 +25,8 @@ class PersistentEditorVisuals:
         if cls._installed:
             return
 
-        SourceTabIndentationController.install()
 
-        original_latex_init: Callable = LatexEditor.__init__
-        original_yaml_init: Callable = YamlEditor.__init__
-        original_generic_init: Callable = GenericTextEditor.__init__
-
-        def latex_init(editor: LatexEditor, *args, **kwargs) -> None:
-            original_latex_init(editor, *args, **kwargs)
-            cls._attach_latex_features(editor)
-
-        def yaml_init(editor: YamlEditor, *args, **kwargs) -> None:
-            original_yaml_init(editor, *args, **kwargs)
-            cls._attach_source_line_numbers(editor)
-
-        def generic_init(editor: GenericTextEditor, *args, **kwargs) -> None:
-            original_generic_init(editor, *args, **kwargs)
-            cls._attach_source_line_numbers(editor)
-
-        LatexEditor.__init__ = latex_init
-        YamlEditor.__init__ = yaml_init
-        GenericTextEditor.__init__ = generic_init
-
-        # Existing non-bookmark startup integrations remain centralized here.
+        # Initialize the remaining desktop integrations.
         from nd_mind_mirror.ui.window.main.runtime_fixes import LateRuntimeFixes
         from nd_mind_mirror.ui.window.main.image_sequence_fix import ImageSequenceFix
         from nd_mind_mirror.ui.window.main.editor_runtime_extensions import (
@@ -72,7 +43,7 @@ class PersistentEditorVisuals:
         cls._installed = True
 
     @staticmethod
-    def _hide_legacy_bookmark_gutters(editor: LatexEditor) -> None:
+    def _hide_legacy_bookmark_gutters(editor) -> None:
         """Hide UI gutters that belonged to the retired line-bookmark model."""
         for name in ("_source_bookmark_gutter", "_visual_bookmark_gutter"):
             gutter = getattr(editor, name, None)
@@ -82,7 +53,7 @@ class PersistentEditorVisuals:
             gutter.setFixedWidth(0)
 
     @staticmethod
-    def _apply_content_padding(editor: LatexEditor) -> None:
+    def _apply_content_padding(editor) -> None:
         """Use normal editor padding now that no bookmark gutter reserves width."""
         app_settings = editor._app_settings
         editor.apply_content_padding(
@@ -99,7 +70,7 @@ class PersistentEditorVisuals:
             )
 
     @staticmethod
-    def _attach_latex_features(editor: LatexEditor) -> None:
+    def _attach_latex_features(editor) -> None:
         """Attach line numbers and shared Source presentation only.
 
         Caret ownership lives in CursorAppearanceController for both Source and

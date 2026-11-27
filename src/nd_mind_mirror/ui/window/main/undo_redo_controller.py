@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import weakref
 
+from nd_mind_mirror.core.document.source_text_difference import SourceTextDifference
+
 from PySide6.QtCore import QEvent, QObject, Qt
 from PySide6.QtGui import QAction, QKeyEvent, QTextCursor
 from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QWidget
@@ -77,6 +79,18 @@ class UndoRedoController(QObject):
         self._run_command(view, command)
         return True
 
+    @staticmethod
+    def _history_snapshot(editor):
+        # Large editors share immutable chunks between adjacent undo entries.
+        snapshot = getattr(editor, "autosave_snapshot", None)
+        if callable(snapshot) and getattr(editor, "source_is_windowed", False):
+            return snapshot()[1]
+        return editor.toPlainText()
+
+    @staticmethod
+    def _history_text(snapshot) -> str:
+        return snapshot if isinstance(snapshot, str) else "".join(snapshot)
+
     def _bind_view(self, view: TextEditor | LatexVisualEditor) -> TextEditor:
         """Bind the canonical Source editor once and return it for history operations."""
         canonical = self._canonical_editor(view)
@@ -86,7 +100,7 @@ class UndoRedoController(QObject):
 
         self._bound_editors[identity] = weakref.ref(canonical)
         self._histories[identity] = {
-            "current": canonical.toPlainText(),
+            "current": self._history_snapshot(canonical),
             "undo": [],
             "redo": [],
         }
@@ -95,6 +109,9 @@ class UndoRedoController(QObject):
             lambda ref=editor_ref: self._on_canonical_text_changed(ref)
         )
         if isinstance(canonical, LatexEditor):
+            canonical._visual_editor.source_changed.connect(
+                lambda _source, ref=editor_ref: self._on_canonical_text_changed(ref)
+            )
             canonical.content_changed.connect(
                 lambda _content, ref=editor_ref: self._on_content_changed(ref)
             )
@@ -119,8 +136,8 @@ class UndoRedoController(QObject):
         if history is None:
             return
 
-        text = editor.toPlainText()
-        current = str(history.get("current", ""))
+        text = self._history_snapshot(editor)
+        current = history["current"]
         if text == current:
             return
         if identity in self._applying:
@@ -146,8 +163,8 @@ class UndoRedoController(QObject):
         if history is None:
             return
 
-        text = editor.toPlainText()
-        current = str(history.get("current", ""))
+        text = self._history_snapshot(editor)
+        current = history["current"]
         if text == current:
             return
         if identity in self._applying:
@@ -187,24 +204,27 @@ class UndoRedoController(QObject):
             return
         undo = history["undo"]
         redo = history["redo"]
-        current = str(history.get("current", canonical.toPlainText()))
+        self._on_canonical_text_changed(weakref.ref(canonical))
+        current_snapshot = history["current"]
+        current = self._history_text(current_snapshot)
         if not isinstance(undo, list) or not isinstance(redo, list):
             return
 
         stack = redo if command == "redo" else undo
         if not stack:
-            if command == "undo":
+            if command == "undo" and not getattr(canonical, "source_is_windowed", False) and getattr(canonical, "edit_mode", "source") != "visual":
                 self._undo_preexisting_native_edit(canonical, history)
             return
-        target = str(stack[-1])
-        if not self._allow_destructive_change(canonical, current, target):
+        target = self._history_text(stack[-1])
+        change = SourceTextDifference.between(current, target)
+        if not self._allow_destructive_change(canonical, current, change.old_end - change.start):
             return
 
         stack.pop()
         opposite = undo if command == "redo" else redo
-        opposite.append(current)
+        opposite.append(current_snapshot)
         self._trim_history(opposite)
-        self._apply_text(canonical, target)
+        self._apply_text(canonical, target, change.start)
 
     def _undo_preexisting_native_edit(
         self, editor: TextEditor, history: dict[str, object]
@@ -260,20 +280,9 @@ class UndoRedoController(QObject):
         editor.horizontalScrollBar().setValue(horizontal)
 
     def _allow_destructive_change(
-        self, editor: TextEditor, current: str, target: str
+        self, editor: TextEditor, current: str, removed: int
     ) -> bool:
         """Ask before removing a large span, and preserve exact text before applying."""
-        prefix = 0
-        limit = min(len(current), len(target))
-        while prefix < limit and current[prefix] == target[prefix]:
-            prefix += 1
-        suffix = 0
-        while (
-            suffix < limit - prefix
-            and current[len(current) - suffix - 1] == target[len(target) - suffix - 1]
-        ):
-            suffix += 1
-        removed = len(current) - prefix - suffix
         if removed < self._DESTRUCTIVE_UNDO_THRESHOLD_CHARS:
             return True
         choice = QMessageBox.question(
@@ -314,25 +323,22 @@ class UndoRedoController(QObject):
         timer.stop()
         view._emit_serialized_source()
 
-    def _apply_text(self, editor: TextEditor, target: str) -> None:
+    def _apply_text(self, editor: TextEditor, target: str, prefix: int) -> None:
         """Restore one snapshot without clearing editor history and view state."""
         identity = id(editor)
         history = self._histories.get(identity)
         if history is None:
             return
 
-        cursor_position = int(editor.textCursor().position())
-        vertical = int(editor.verticalScrollBar().value())
-        horizontal = int(editor.horizontalScrollBar().value())
-        source_location = None
-        if isinstance(editor, LatexEditor):
-            source_location = editor.active_source_location()
+        line = target.count("\n", 0, prefix) + 1
+        column = prefix - target.rfind("\n", 0, prefix)
+        source_location = (line, column)
 
         self._applying.add(identity)
         try:
             apply_canonical = getattr(editor, "apply_history_source", None)
             if callable(apply_canonical):
-                apply_canonical(target, source_location or (1, 1))
+                apply_canonical(target, source_location)
             else:
                 cursor = QTextCursor(editor.document())
                 cursor.beginEditBlock()
@@ -340,37 +346,14 @@ class UndoRedoController(QObject):
                 cursor.insertText(target)
                 cursor.endEditBlock()
                 editor.document().setModified(True)
-            history["current"] = target
-
+            history["current"] = self._history_snapshot(editor)
             if isinstance(editor, LatexEditor):
-                editor._visual_dirty = True
-                line, column = source_location or (1, 1)
-                line_count = max(len(target.splitlines()), 1)
-                line = max(1, min(int(line), line_count))
-                column = max(int(column), 1)
-
-                if editor.edit_mode == "visual":
-                    editor._refresh_visual_projection()
-                    editor._visual_editor.go_to_source_location(
-                        line,
-                        column,
-                        align_top=False,
-                    )
-                else:
-                    editor._go_to_source_location(
-                        line,
-                        column,
-                        align_top=False,
-                    )
-                editor.active_cursor_changed.emit()
-                editor.active_view_changed.emit()
+                editor.reveal_history_location(source_location)
             else:
-                maximum = max(editor.document().characterCount() - 1, 0)
-                restored = QTextCursor(editor.document())
-                restored.setPosition(max(0, min(cursor_position, maximum)))
-                editor.setTextCursor(restored)
-                editor.verticalScrollBar().setValue(vertical)
-                editor.horizontalScrollBar().setValue(horizontal)
+                cursor = QTextCursor(editor.document())
+                cursor.setPosition(len(target[:prefix].encode("utf-16-le")) // 2)
+                editor.setTextCursor(cursor)
+                editor.ensureCursorVisible()
         finally:
             self._applying.discard(identity)
 
@@ -450,11 +433,11 @@ class UndoRedoController(QObject):
     def _supported_view(watched) -> TextEditor | LatexVisualEditor | None:
         """Resolve key/focus event targets, falling back to the focused editor."""
         candidates = []
-        if isinstance(watched, QWidget):
-            candidates.append(watched)
         focused = QApplication.focusWidget()
         if isinstance(focused, QWidget):
             candidates.append(focused)
+        if isinstance(watched, QWidget):
+            candidates.append(watched)
 
         for candidate in candidates:
             current = candidate

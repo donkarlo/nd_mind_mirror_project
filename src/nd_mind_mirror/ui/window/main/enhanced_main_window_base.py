@@ -76,6 +76,9 @@ class EnhancedMainWindow(FeatureEnhancedMainWindow):
                 self,
             )
         )
+        self._navigator_tree_state.add_refresh_button(
+            self._navigator_filesystem_model_refresh_controller.refresh
+        )
         self._current_editor_tab_close_controller = (
             CurrentEditorTabCloseController(
                 self,

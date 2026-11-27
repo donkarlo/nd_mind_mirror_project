@@ -1,7 +1,8 @@
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPoint, Qt, QTimer
 from PySide6.QtGui import QTextBlockFormat, QTextCursor
 from PySide6.QtWidgets import QTextEdit
 
+from nd_mind_mirror.ui.editor.base.source_line_commands import SourceLineCommands
 from nd_mind_mirror.ui.editor.base.text_editor_rich_core import (
     TextEditor as RichTextEditor,
 )
@@ -31,6 +32,43 @@ class TextEditor(RichTextEditor):
         super().__init__(parent)
         self._cursor_appearance = CursorAppearanceController(self)
         self._caret_scroll_margin = CaretScrollMarginController(self)
+
+        self._viewport_layout_timer = QTimer(self)
+        self._viewport_layout_timer.setSingleShot(True)
+        self._viewport_layout_timer.setInterval(35)
+        self._viewport_layout_timer.timeout.connect(self._apply_block_layout_preferences)
+        self.verticalScrollBar().valueChanged.connect(self._schedule_viewport_layout)
+
+    def _schedule_viewport_layout(self, _value: int) -> None:
+        self._viewport_layout_timer.start()
+
+    def _apply_block_layout_preferences(self) -> None:
+        """Format the visible pages. Typing already schedules its changed block."""
+        document = self.document()
+        viewport_height = max(self.viewport().height(), 1)
+        top_cursor = self.cursorForPosition(QPoint(2, 2))
+        bottom_cursor = self.cursorForPosition(QPoint(2, max(viewport_height - 2, 2)))
+        top_line = max(top_cursor.blockNumber(), 0)
+        bottom_line = max(bottom_cursor.blockNumber(), top_line)
+        visible_blocks = max(bottom_line - top_line + 1, 12)
+
+        cursor_line = max(self.textCursor().blockNumber(), 0)
+        if top_line <= cursor_line <= bottom_line:
+            focus_line = cursor_line
+        else:
+            focus_line = (top_line + bottom_line) // 2
+
+        start_line = max(
+            focus_line - 5 * visible_blocks,
+            0,
+        )
+        end_line = min(
+            focus_line + 5 * visible_blocks,
+            max(document.blockCount() - 1, 0),
+        )
+        start_block = document.findBlockByNumber(start_line)
+        end_block = document.findBlockByNumber(end_line)
+        self._apply_block_layout_range(start_block, end_block)
 
     def apply_cursor_preferences(
         self,
@@ -135,43 +173,7 @@ class TextEditor(RichTextEditor):
         return super()._handle_common_editor_shortcut(event)
 
     def _delete_current_line(self) -> None:
-        """Delete the logical source line containing the active cursor."""
-        cursor = self.textCursor()
-        block = cursor.block()
-        if not block.isValid():
-            return
-
-        document = self.document()
-        start = block.position()
-        next_block = block.next()
-
-        edit = QTextCursor(document)
-        edit.beginEditBlock()
-        if next_block.isValid():
-            edit.setPosition(start)
-            edit.setPosition(
-                next_block.position(),
-                QTextCursor.MoveMode.KeepAnchor,
-            )
-        else:
-            previous = block.previous()
-            if previous.isValid():
-                edit.setPosition(max(start - 1, 0))
-                edit.setPosition(
-                    start + len(block.text()),
-                    QTextCursor.MoveMode.KeepAnchor,
-                )
-            else:
-                edit.select(QTextCursor.SelectionType.Document)
-        edit.removeSelectedText()
-        edit.endEditBlock()
-
-        restored = QTextCursor(document)
-        restored.setPosition(
-            min(max(start, 0), max(document.characterCount() - 1, 0))
-        )
-        self.setTextCursor(restored)
-        self.ensureCursorVisible()
+        SourceLineCommands.delete(self)
 
     def _apply_layout_to_block(self, block, metrics) -> None:
         if not self._large_document_mode:
@@ -205,7 +207,8 @@ class TextEditor(RichTextEditor):
         block_format.setLeftMargin(0.0)
         block_format.setRightMargin(0.0)
         block_format.setTextIndent(0.0)
-        QTextCursor(block).setBlockFormat(block_format)
+        if block_format != block.blockFormat():
+            QTextCursor(block).setBlockFormat(block_format)
 
     def paintEvent(self, event) -> None:
         if not self._large_document_mode:
