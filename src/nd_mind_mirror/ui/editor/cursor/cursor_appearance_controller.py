@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, QObject, QTimer, Qt
+from weakref import ref
+
+from shiboken6 import isValid
+
+from PySide6.QtCore import QEvent, QObject, QTimer, Qt, Slot
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QApplication, QTextEdit, QWidget
 
@@ -12,8 +16,8 @@ class CursorAppearanceController(QObject):
 
     def __init__(self, editor: QTextEdit) -> None:
         super().__init__(editor)
-        self._editor: QTextEdit | None = editor
-        self._viewport: QWidget | None = editor.viewport()
+        self._editor_ref = ref(editor)
+        self._viewport_ref = ref(editor.viewport())
         self._color = QColor("#202124")
         self._size_percent = 100
         self._thickness = 2
@@ -38,7 +42,6 @@ class CursorAppearanceController(QObject):
         editor.selectionChanged.connect(self._refresh)
         editor.verticalScrollBar().valueChanged.connect(self._refresh)
         editor.horizontalScrollBar().valueChanged.connect(self._refresh)
-        editor.destroyed.connect(self._on_editor_destroyed)
 
         self._hide_native_caret()
         self._restart_blink()
@@ -107,6 +110,7 @@ class CursorAppearanceController(QObject):
         if editor is not None:
             editor.setCursorWidth(0)
 
+    @Slot()
     def _on_cursor_changed(self) -> None:
         if self._editor is None:
             return
@@ -136,6 +140,7 @@ class CursorAppearanceController(QObject):
         self._blink_visible = True
         self._refresh()
 
+    @Slot()
     def _toggle_blink(self) -> None:
         if self._editor is None:
             self._blink_timer.stop()
@@ -143,6 +148,7 @@ class CursorAppearanceController(QObject):
         self._blink_visible = not self._blink_visible
         self._refresh()
 
+    @Slot()
     def _refresh(self) -> None:
         editor = self._editor
         if editor is None:
@@ -173,8 +179,15 @@ class CursorAppearanceController(QObject):
         self._overlay.raise_()
         self._overlay.show()
 
-    def _on_editor_destroyed(self, _object=None) -> None:
-        """Stop queued caret work before Qt destroys the wrapped editor."""
-        self._blink_timer.stop()
-        self._editor = None
-        self._viewport = None
+
+    @property
+    def _editor(self) -> QTextEdit | None:
+        reference = getattr(self, "_editor_ref", None)
+        editor = reference() if reference is not None else None
+        return editor if editor is not None and isValid(editor) else None
+
+    @property
+    def _viewport(self) -> QWidget | None:
+        reference = getattr(self, "_viewport_ref", None)
+        viewport = reference() if reference is not None else None
+        return viewport if viewport is not None and isValid(viewport) else None

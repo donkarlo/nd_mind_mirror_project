@@ -876,9 +876,9 @@ class LatexVisualEditor(QTextEdit):
         Likewise, an inline raw-LaTeX token such as ``$\alpha$`` carries a
         private round-trip property.  QTextEdit normally inherits both kinds
         of character formatting when the user continues typing.  We detach
-        those private properties before ordinary text insertion and reset a
-        newly-created paragraph after Enter so typing below a heading starts as
-        normal prose instead of silently becoming bold LaTeX.
+        raw-token properties before ordinary text insertion, retain the
+        structural heading style inside its own block, and reset a new
+        paragraph after Enter so it starts as normal prose.
         """
         key = event.key()
         modifiers = event.modifiers()
@@ -965,13 +965,26 @@ class LatexVisualEditor(QTextEdit):
             current.clearForeground()
             current.setFontFamily(self.font().family())
             changed = True
-        if current.property(_VISUAL_HEADING_PROPERTY):
+        meta = self.textCursor().block().userData()
+        if isinstance(meta, _BlockMeta) and meta.kind == "heading" and meta.command:
+            heading_format = self._heading_char_format(meta.command)
+            styled = QTextCharFormat(current)
+            styled.merge(heading_format)
+            if styled != current:
+                current = styled
+                changed = True
+        elif current.property(_VISUAL_HEADING_PROPERTY):
             current.clearProperty(_VISUAL_HEADING_PROPERTY)
             current.setFontWeight(QFont.Weight.Normal)
             current.setFontPointSize(self.font().pointSizeF())
             changed = True
         if changed:
             self.setCurrentCharFormat(current)
+
+    def inputMethodEvent(self, event) -> None:
+        if not self.textCursor().hasSelection():
+            self._detach_insertion_format_from_private_visual_state()
+        super().inputMethodEvent(event)
 
     def insertFromMimeData(self, source) -> None:
         if not self.textCursor().hasSelection():
@@ -1734,9 +1747,7 @@ class LatexVisualEditor(QTextEdit):
         self._insert_inline_latex(cursor, title)
         self._style_heading_block(cursor.block(), command)
 
-    def _style_heading_block(self, block, command: str) -> None:
-        cursor = QTextCursor(block)
-        cursor.select(QTextCursor.SelectionType.BlockUnderCursor)
+    def _heading_char_format(self, command: str) -> QTextCharFormat:
         fmt = QTextCharFormat()
         fmt.setFontWeight(QFont.Weight.Bold)
         heading_base = float(self._HEADING_SIZES.get(command, 16))
@@ -1746,7 +1757,12 @@ class LatexVisualEditor(QTextEdit):
         # Mark this bold/size as visual structure only. Serialization must not
         # turn the editor's heading appearance into ``\textbf{...}``.
         fmt.setProperty(_VISUAL_HEADING_PROPERTY, True)
-        cursor.mergeCharFormat(fmt)
+        return fmt
+
+    def _style_heading_block(self, block, command: str) -> None:
+        cursor = QTextCursor(block)
+        cursor.select(QTextCursor.SelectionType.BlockUnderCursor)
+        cursor.mergeCharFormat(self._heading_char_format(command))
         block_format = block.blockFormat()
         block_format.setTopMargin(12)
         block_format.setBottomMargin(6)

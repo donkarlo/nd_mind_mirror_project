@@ -28,6 +28,7 @@ class RangeBookmarkSourceContextController:
         )
 
         menu = editor.createStandardContextMenu()
+        editor.append_heading_argument_action(menu, click_cursor)
         spell_controller = getattr(editor, "_spell_check_controller", None)
         spell_actions = []
         if spell_controller is not None:

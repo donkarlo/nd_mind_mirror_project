@@ -104,6 +104,8 @@ This README describes the active functional project: desktop Python/PySide6 sour
 
 ### Source mode
 
+- Right-click a LaTeX sectioning line and choose **Edit heading title (RTL / LTR)…** to edit the title independently of its surrounding command and braces. The dialog uses native bidirectional layout; accepting the title changes only that argument in one source undo operation. Direct Source typing continues to use Qt paragraph-level bidirectional layout.
+
 - LaTeX syntax highlighting.
 - Spell checking is enabled by default for every LaTeX file and can be disabled independently for a file from the Source or Visual context menu; an explicit per-file disabled state remains persisted.
 - Each file has exactly one spell-check language: English, German, or Persian. The default Auto mode detects that document language from prose while excluding LaTeX syntax; the context menu can lock a file to a language manually.

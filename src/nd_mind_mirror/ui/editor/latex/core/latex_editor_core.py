@@ -29,6 +29,7 @@ from nd_mind_mirror.graphic.core.bridge_notifier import GraphicBridgeNotifier
 from nd_mind_mirror.ui.editor.base.text_editor import TextEditor
 from nd_mind_mirror.ui.editor.bookmark.bookmark_gutter import BookmarkGutter
 from nd_mind_mirror.ui.menu.context_menu_presenter import ContextMenuPresenter
+from nd_mind_mirror.ui.editor.latex.source.heading_argument_controller import HeadingArgumentController
 from nd_mind_mirror.ui.editor.latex.latex_shortcut_popup import (
     LatexShortcutPopup,
 )
@@ -72,6 +73,7 @@ class LatexEditor(TextEditor):
         )
         self._image_saver = ClipboardImageSaver()
         self._direction_resolver = LatexTextDirectionResolver()
+        self._heading_argument_controller = HeadingArgumentController(self)
         self.set_block_direction_resolver(
             self._resolve_qt_layout_direction
         )
@@ -527,6 +529,7 @@ class LatexEditor(TextEditor):
         )
 
         menu = self.createStandardContextMenu()
+        self.append_heading_argument_action(menu, click_cursor)
         menu.addSeparator()
         graphic_action = menu.addAction(
             "Edit image in iPad…"
@@ -546,6 +549,13 @@ class LatexEditor(TextEditor):
             self.setTextCursor(click_cursor)
         line, column = self.active_source_location()
         self._handle_graphic_request(line, column)
+
+    def append_heading_argument_action(self, menu, cursor: QTextCursor) -> None:
+        controller = self._heading_argument_controller
+        if controller.title_cursor(cursor) is None or self.isReadOnly():
+            return
+        action = menu.addAction("Edit heading title (RTL / LTR)…")
+        action.triggered.connect(lambda: controller.edit(cursor))
 
     def _handle_graphic_request(self, line_number: int, column: int = 1) -> None:
         canonical_source = getattr(self, "canonical_source", None)

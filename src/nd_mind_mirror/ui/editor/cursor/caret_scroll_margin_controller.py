@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, QObject, QSignalBlocker, QTimer
+from weakref import ref
+
+from shiboken6 import isValid
+
+from PySide6.QtCore import QEvent, QObject, QSignalBlocker, QTimer, Slot
 from PySide6.QtWidgets import QTextEdit, QWidget
 
 
@@ -16,8 +20,8 @@ class CaretScrollMarginController(QObject):
 
     def __init__(self, editor: QTextEdit) -> None:
         super().__init__(editor)
-        self._editor: QTextEdit | None = editor
-        self._viewport: QWidget | None = editor.viewport()
+        self._editor_ref = ref(editor)
+        self._viewport_ref = ref(editor.viewport())
 
         root_frame = editor.document().rootFrame()
         self._base_bottom_margin = (
@@ -32,7 +36,6 @@ class CaretScrollMarginController(QObject):
         editor.installEventFilter(self)
         self._viewport.installEventFilter(self)
         editor.cursorPositionChanged.connect(self._schedule_refresh)
-        editor.destroyed.connect(self._on_editor_destroyed)
 
         self._refresh()
 
@@ -58,11 +61,13 @@ class CaretScrollMarginController(QObject):
             self._schedule_refresh()
         return super().eventFilter(watched, event)
 
+    @Slot()
     def _schedule_refresh(self) -> None:
         if self._editor is None:
             return
         self._refresh_timer.start(0)
 
+    @Slot()
     def _refresh(self) -> None:
         editor = getattr(self, "_editor", None)
         viewport = getattr(self, "_viewport", None)
@@ -126,6 +131,15 @@ class CaretScrollMarginController(QObject):
         if target != scrollbar.value():
             scrollbar.setValue(target)
 
-    def _on_editor_destroyed(self, _object=None) -> None:
-        self._editor = None
-        self._viewport = None
+
+    @property
+    def _editor(self) -> QTextEdit | None:
+        reference = getattr(self, "_editor_ref", None)
+        editor = reference() if reference is not None else None
+        return editor if editor is not None and isValid(editor) else None
+
+    @property
+    def _viewport(self) -> QWidget | None:
+        reference = getattr(self, "_viewport_ref", None)
+        viewport = reference() if reference is not None else None
+        return viewport if viewport is not None and isValid(viewport) else None

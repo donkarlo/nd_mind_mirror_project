@@ -86,24 +86,32 @@ def test_active_visual_architecture_has_no_runtime_method_patch():
         PROJECT_ROOT
         / "src/nd_mind_mirror/ui/editor/latex/windowed_latex_visual_editor.py"
     ).read_text(encoding="utf-8")
-    editor = (
-        PROJECT_ROOT
-        / "src/nd_mind_mirror/ui/editor/latex/latex_editor.py"
-    ).read_text(encoding="utf-8")
+    from inspect import getsource
+    from nd_mind_mirror.ui.editor.latex.latex_editor import LatexEditor
+    from nd_mind_mirror.ui.editor.latex.core.latex_editor_core import LatexEditor as CoreEditor
 
     assert "VisualWindowController" not in enhanced
     assert "MethodType" not in enhanced
     assert "MethodType" not in windowed
-    assert "WindowedLatexVisualEditor" in editor
+    assert issubclass(LatexEditor, CoreEditor)
+    assert "WindowedLatexVisualEditor(" in getsource(CoreEditor.__init__)
 
 
-def test_structure_keeps_parsing_the_complete_canonical_source():
-    panel = (
-        PROJECT_ROOT
-        / "src/nd_mind_mirror/ui/panel/structure/latex_structure_panel.py"
-    ).read_text(encoding="utf-8")
+def test_structure_keeps_parsing_the_complete_canonical_source(tmp_path):
+    import os
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import QCoreApplication, QEvent
+    from PySide6.QtWidgets import QApplication
+    from nd_mind_mirror.ui.panel.structure.latex_structure_panel import LatexStructurePanel
 
-    assert "self._source = source" in panel
-    assert "self._latex_parser.parse(self._source)" in panel
-    assert "VisualSourceWindow" not in panel
-    assert "window_start" not in panel
+    app = QApplication.instance() or QApplication([])
+    panel = LatexStructurePanel()
+    try:
+        source = "\\section{First}\n" + "ordinary text\n" * 100 + "\\section{Last}\n"
+        panel.set_document(tmp_path / "whole.tex", source, immediate=True)
+        assert panel._source == source
+        assert len(panel._all_items_in_source_order()) == 2
+        assert panel._structure == panel._latex_parser.parse(source)
+    finally:
+        panel.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
