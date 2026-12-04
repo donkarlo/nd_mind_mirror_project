@@ -22,6 +22,7 @@ struct PencilCanvasView: UIViewRepresentable {
     let showMeasurementGrid: Bool
     let showMeasurementRulers: Bool
     let zoom100RequestToken: Int
+    let fitRequestToken: Int
     let quickToolPalettePresented: Bool
     let onPencilContactBegan: (CGPoint) -> Void
     let onPencilSingleTap: (CGPoint) -> Void
@@ -41,13 +42,13 @@ struct PencilCanvasView: UIViewRepresentable {
     }
 
     func makeUIView(context: Context) -> UIScrollView {
-        let scroll = UIScrollView()
+        let scroll = RasterCanvasScrollView()
         scroll.backgroundColor = UIColor.secondarySystemBackground
         scroll.delegate = context.coordinator
         scroll.bounces = true
         scroll.bouncesZoom = true
-        scroll.alwaysBounceHorizontal = true
-        scroll.alwaysBounceVertical = true
+        scroll.alwaysBounceHorizontal = false
+        scroll.alwaysBounceVertical = false
         scroll.showsHorizontalScrollIndicator = true
         scroll.showsVerticalScrollIndicator = true
         scroll.contentInsetAdjustmentBehavior = .never
@@ -135,6 +136,7 @@ struct PencilCanvasView: UIViewRepresentable {
         )
         context.coordinator.activeTool = tool
         context.coordinator.zoom100RequestToken = zoom100RequestToken
+        context.coordinator.fitRequestToken = fitRequestToken
         context.coordinator.configureQuickToolGestures(
             activeToolController: activeToolController,
             onPencilContactBegan: onPencilContactBegan,
@@ -151,8 +153,12 @@ struct PencilCanvasView: UIViewRepresentable {
 
         activeToolController.attach(canvas: canvas, backgroundView: background)
 
+        scroll.onViewportSizeChanged = { [weak coordinator = context.coordinator] in
+            coordinator?.viewportSizeDidChange()
+        }
+
         DispatchQueue.main.async {
-            context.coordinator.setZoomTo100Percent()
+            context.coordinator.fitCanvas(reset: true)
             context.coordinator.onUndoManagerChanged(canvas.undoManager)
             context.coordinator.reportZoom()
         }
@@ -209,6 +215,8 @@ struct PencilCanvasView: UIViewRepresentable {
         let toolChanged = coordinator.activeTool != tool
         let zoom100Requested =
             coordinator.zoom100RequestToken != zoom100RequestToken
+        let fitRequested = coordinator.fitRequestToken != fitRequestToken
+        coordinator.fitRequestToken = fitRequestToken
         let previousViewport = coordinator.captureViewport()
         let historyRestoreRequested = coordinator.consumeHistoryRestoreRequest(
             drawing: drawing,
@@ -216,6 +224,9 @@ struct PencilCanvasView: UIViewRepresentable {
         )
 
         if sizeChanged {
+            // A zoomed UIView has a transform: its frame is not its logical size.
+            // Resize all drawing layers at identity scale, then restore the viewport.
+            scroll.setZoomScale(1.0, animated: false)
             coordinator.logicalCanvasSize = logicalCanvasSize
             let frame = CGRect(origin: .zero, size: logicalCanvasSize)
             coordinator.contentView?.frame = frame
@@ -242,14 +253,18 @@ struct PencilCanvasView: UIViewRepresentable {
                 activeToolController: activeToolController
             )
 
-            if documentChanged {
+            if documentChanged || fitRequested {
                 DispatchQueue.main.async {
-                    coordinator.setZoomTo100Percent()
+                    coordinator.fitCanvas(reset: true)
                 }
             } else {
                 DispatchQueue.main.async {
                     coordinator.restoreViewportAfterCanvasResize(previousViewport)
                 }
+            }
+        } else if fitRequested {
+            DispatchQueue.main.async {
+                coordinator.fitCanvas(reset: true)
             }
         } else if sizeChanged {
             DispatchQueue.main.async {
@@ -304,9 +319,11 @@ struct PencilCanvasView: UIViewRepresentable {
         var documentIdentifier = ""
         var logicalCanvasSize = CGSize(width: 1600, height: 1000)
         private var canvasMargins = UIEdgeInsets.zero
+        private var needsInitialFit = true
         var loading = false
         var activeTool: GraphicTool = .pencil
         var zoom100RequestToken = 0
+        var fitRequestToken = 0
 
         var onDrawingChanged: (PKDrawing) -> Void
         var onUndoManagerChanged: (UndoManager?) -> Void
@@ -440,9 +457,23 @@ struct PencilCanvasView: UIViewRepresentable {
             reportZoom()
         }
 
+        func viewportSizeDidChange() {
+            if needsInitialFit {
+                fitCanvas(reset: true)
+            } else {
+                centerCanvas()
+                guard let scroll = scrollView else { return }
+                let offset = clampedContentOffset(scroll.contentOffset, in: scroll)
+                if offset != scroll.contentOffset {
+                    scroll.contentOffset = offset
+                }
+            }
+        }
+
         /// Sets the viewport to exactly 100% and top-left.
         func setZoomTo100Percent() {
             guard let scroll = scrollView else { return }
+            needsInitialFit = false
             scroll.minimumZoomScale = min(scroll.minimumZoomScale, 0.05)
             scroll.maximumZoomScale = max(scroll.maximumZoomScale, 10.0)
             scroll.setZoomScale(1.0, animated: false)
@@ -524,6 +555,7 @@ struct PencilCanvasView: UIViewRepresentable {
         }
 
         func fitCanvas(reset: Bool) {
+            if reset { needsInitialFit = true }
             guard let scroll = scrollView,
                   scroll.bounds.width > 1,
                   scroll.bounds.height > 1,
@@ -544,34 +576,61 @@ struct PencilCanvasView: UIViewRepresentable {
                 availableWidth / logicalCanvasSize.width,
                 availableHeight / logicalCanvasSize.height
             )
-            let safeFit = max(fit, 0.05)
-            scroll.minimumZoomScale = max(safeFit * 0.5, 0.05)
-            scroll.maximumZoomScale = max(safeFit * 10.0, 5.0)
+            let safeFit = min(fit, 1.0)
+            scroll.minimumZoomScale = min(safeFit * 0.5, 0.05)
+            scroll.maximumZoomScale = 10.0
 
             if reset {
+                needsInitialFit = false
                 scroll.setZoomScale(safeFit, animated: false)
-                scroll.contentOffset = .zero
             }
             centerCanvas()
+            if reset {
+                scroll.contentOffset = CGPoint(
+                    x: -scroll.contentInset.left,
+                    y: -scroll.contentInset.top
+                )
+            }
+            imageObjectInteractionView?.updateZoom(scroll.zoomScale)
             reportZoom()
         }
 
         func centerCanvas() {
             guard let scroll = scrollView else { return }
             let horizontal = max(
-                (scroll.bounds.width - scroll.contentSize.width) / 2,
+                (scroll.bounds.width - scroll.contentSize.width
+                    - canvasMargins.left - canvasMargins.right) / 2,
                 0
             )
             let vertical = max(
-                (scroll.bounds.height - scroll.contentSize.height) / 2,
+                (scroll.bounds.height - scroll.contentSize.height
+                    - canvasMargins.top - canvasMargins.bottom) / 2,
                 0
             )
-            scroll.contentInset = UIEdgeInsets(
+            let insets = UIEdgeInsets(
                 top: vertical + canvasMargins.top,
                 left: horizontal + canvasMargins.left,
                 bottom: vertical + canvasMargins.bottom,
                 right: horizontal + canvasMargins.right
             )
+            if scroll.contentInset != insets {
+                scroll.contentInset = insets
+            }
+
+            // When an axis fits, it has exactly one valid resting offset.
+            // Do not keep an old pan position after zooming out.
+            var offset = scroll.contentOffset
+            if scroll.contentSize.width + insets.left + insets.right
+                <= scroll.bounds.width + 0.5 {
+                offset.x = -insets.left
+            }
+            if scroll.contentSize.height + insets.top + insets.bottom
+                <= scroll.bounds.height + 0.5 {
+                offset.y = -insets.top
+            }
+            if offset != scroll.contentOffset {
+                scroll.contentOffset = offset
+            }
         }
 
         func reportZoom() {

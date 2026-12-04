@@ -17,7 +17,7 @@ def test_touch_coordinates_are_converted_to_visible_scroll_viewport() -> None:
     content = (PACKAGE / "Views/ContentView.swift").read_text(encoding="utf-8")
 
     assert "coordinateView: scroll" in canvas
-    assert "scroll.contentInset = UIEdgeInsets(" in canvas
+    assert "scroll.contentInset = insets" in canvas
     assert "x: location.x - coordinateView.bounds.minX" in controller
     assert "y: location.y - coordinateView.bounds.minY" in controller
     assert "firstTapPoint = point" in controller

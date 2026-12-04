@@ -40,6 +40,7 @@ struct ContentView: View {
     @State private var canvasHeight: Double = 980
     @State private var zoomScale: CGFloat = 1
     @State private var zoom100RequestToken = 0
+    @State private var fitRequestToken = 0
     @State private var selectedPhotoItem: PhotosPickerItem?
     @State private var showCanvasEditor = false
     @State private var showLiveSyncSettings = false
@@ -278,6 +279,7 @@ struct ContentView: View {
                         showMeasurementGrid: showMeasurementGrid,
                         showMeasurementRulers: false,
                         zoom100RequestToken: zoom100RequestToken,
+                        fitRequestToken: fitRequestToken,
                         quickToolPalettePresented: quickToolPaletteAnchor != nil,
                         onPencilContactBegan: showPencilContactPreview,
                         onPencilSingleTap: { _ in
@@ -375,7 +377,6 @@ struct ContentView: View {
         activeTool.prepareForRemoteDocumentLoad()
         pencilContactPreviewVisibility.reset()
         saveGate.beginLoading(path: path)
-        let newDocument = path != loadedPath
         loadedPath = path
         localDrawing = bridge.drawing
 
@@ -432,9 +433,7 @@ struct ContentView: View {
         }
 
         canvasToken += 1
-        if newDocument {
-            zoom100RequestToken += 1
-        }
+        fitRequestToken += 1
         saveGate.finishLoading(
             path: path,
             operation: bridge.currentOperation,
