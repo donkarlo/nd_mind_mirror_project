@@ -235,9 +235,8 @@ struct PencilCanvasView: UIViewRepresentable {
             coordinator.imageObjectInteractionView?.frame = frame
             coordinator.measurementGridView?.frame = frame
             coordinator.canvas?.frame = frame
-            coordinator.canvas?.contentSize = logicalCanvasSize
-            coordinator.canvas?.contentInset = .zero
-            coordinator.canvas?.contentOffset = .zero
+            (coordinator.canvas as? RasterPencilCanvasView)?.synchronizeDrawingArea()
+            coordinator.canvas?.setNeedsLayout()
             scroll.contentSize = logicalCanvasSize
         }
 
@@ -262,13 +261,23 @@ struct PencilCanvasView: UIViewRepresentable {
                     coordinator.restoreViewportAfterCanvasResize(previousViewport)
                 }
             }
+        } else if sizeChanged {
+            // Recreate the native drawing surface at the new page size; PencilKit
+            // may otherwise retain its previous internal tiled drawing area.
+            coordinator.replaceCanvas(
+                drawing: coordinator.canvas?.drawing ?? drawing,
+                activeToolController: activeToolController
+            )
+            DispatchQueue.main.async {
+                if fitRequested {
+                    coordinator.fitCanvas(reset: true)
+                } else {
+                    coordinator.restoreViewportAfterCanvasResize(previousViewport)
+                }
+            }
         } else if fitRequested {
             DispatchQueue.main.async {
                 coordinator.fitCanvas(reset: true)
-            }
-        } else if sizeChanged {
-            DispatchQueue.main.async {
-                coordinator.restoreViewportAfterCanvasResize(previousViewport)
             }
         }
 

@@ -10,13 +10,14 @@ final class PencilCanvasHistoryRebaseController {
         drawing: PKDrawing,
         delegate: PKCanvasViewDelegate
     ) -> PKCanvasView {
-        let canvas = PKCanvasView(frame: frame)
+        let canvas = RasterPencilCanvasView(frame: frame)
         canvas.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         canvas.backgroundColor = .clear
         canvas.isOpaque = false
         canvas.drawingPolicy = .pencilOnly
         canvas.isScrollEnabled = false
         canvas.bounces = false
+        canvas.contentInsetAdjustmentBehavior = .never
         canvas.contentInset = .zero
         canvas.contentOffset = .zero
         canvas.contentSize = frame.size
@@ -32,6 +33,8 @@ final class PencilCanvasHistoryRebaseController {
         // Load the authoritative drawing before installing the delegate so construction
         // cannot be mistaken for a user edit.
         canvas.drawing = drawing
+        canvas.synchronizeDrawingArea()
+        canvas.setNeedsLayout()
         canvas.delegate = delegate
         return canvas
     }

@@ -37,6 +37,16 @@ final class TikZAutoLayoutService {
             + Double(max(levels.count - 1, 0)) * primaryGap
         let mainCenter = horizontal ? 8.0 : 5.5
         let crossCenter = horizontal ? 5.5 : 8.0
+        let crossGap = horizontal ? verticalGap : horizontalGap
+        let crossSizes = byName.mapValues { node in
+            horizontal ? max(node.height, 0.2) : max(node.width, 0.2)
+        }
+        let forest = TikZForestLayout(graph: graph, names: names, sizes: crossSizes)
+        let crossPositions = forest.positions(
+            preferredGap: crossGap,
+            availableSpan: horizontal ? 11 : 16
+        )
+        let orderedGroups = parentOrderedGroups(graph: graph, groups: groups)
         var primaryCursor = -totalPrimary / 2
         var result: [String: CGPoint] = [:]
 
@@ -46,18 +56,18 @@ final class TikZAutoLayoutService {
                 + (forward ? 1.0 : -1.0)
                 * (primaryCursor + primarySize / 2)
 
-            let members = (groups[level] ?? []).sorted()
+            let members = orderedGroups[level] ?? []
             let crossSizes: [Double] = members.map { name in
                 guard let node = byName[name] else { return 1 }
                 return horizontal ? max(node.height, 0.2) : max(node.width, 0.2)
             }
-            let crossGap = horizontal ? verticalGap : horizontalGap
             let crossTotal = crossSizes.reduce(0, +)
                 + Double(max(members.count - 1, 0)) * crossGap
             var crossCursor = -crossTotal / 2
 
             for (memberIndex, name) in members.enumerated() {
-                let cross = crossCenter + crossCursor + crossSizes[memberIndex] / 2
+                let cross = crossCenter + (crossPositions?[name]
+                    ?? (crossCursor + crossSizes[memberIndex] / 2))
                 // Vertical layers are ordered in view coordinates, hence inverted
                 // on TikZ's upward-positive Y axis.
                 result[name] = horizontal
@@ -66,6 +76,38 @@ final class TikZAutoLayoutService {
                 crossCursor += crossSizes[memberIndex] + crossGap
             }
             primaryCursor += primarySize + primaryGap
+        }
+        return result
+    }
+
+    /// For non-tree DAGs, group each layer by the position of its predecessors.
+    /// A shared child cannot belong to several disjoint subtrees at once.
+    private func parentOrderedGroups(
+        graph: TikZGraph,
+        groups: [Int: [String]]
+    ) -> [Int: [String]] {
+        var parents: [String: Set<String>] = [:]
+        for edge in graph.edges {
+            parents[edge.target, default: []].insert(edge.source)
+        }
+        var result: [Int: [String]] = [:]
+        var ranks: [String: Double] = [:]
+        for level in groups.keys.sorted() {
+            let members = groups[level] ?? []
+            let scores = Dictionary(uniqueKeysWithValues: members.map { name in
+                let incoming = (parents[name] ?? []).sorted().compactMap { ranks[$0] }
+                let score = incoming.isEmpty ? 0 : incoming.reduce(0, +) / Double(incoming.count)
+                return (name, score)
+            })
+            let ordered = members.sorted {
+                let left = scores[$0] ?? 0
+                let right = scores[$1] ?? 0
+                return left == right ? $0 < $1 : left < right
+            }
+            result[level] = ordered
+            for (index, name) in ordered.enumerated() {
+                ranks[name] = (Double(index) + 0.5) / Double(max(ordered.count, 1))
+            }
         }
         return result
     }
