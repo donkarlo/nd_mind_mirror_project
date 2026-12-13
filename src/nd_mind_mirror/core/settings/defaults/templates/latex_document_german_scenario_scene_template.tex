@@ -1,0 +1,102 @@
+\documentclass[a4paper]{article}
+
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{minted}
+\usepackage{multirow}
+\usepackage{float}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{todonotes}
+\usepackage{forest}
+\usepackage{xstring}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{xparse}
+\usepackage{natbib}
+\usepackage{adjustbox}
+\usepackage[ngerman]{babel}
+
+\usetikzlibrary{graphs,graphdrawing}
+\usegdlibrary{layered}
+
+% für externes Graphviz (for external Graphviz)
+\input{/nd_language_ai_project/src/nd_language_ai/formal/computer/programming/tex/latex/code_clips/external_graphviz.tex}
+
+% für Markierungen (for tags)
+\input{/nd_language_ai_project/src/nd_language_ai/formal/computer/programming/tex/latex/part/control_sequence/kind/semtag/semtag.tex}
+
+% für Verweise (for links)
+\input{/nd_language_ai_project/src/nd_language_ai/formal/computer/programming/tex/latex/code_clips/seehere.tex}
+
+% für verschachtelte Listen und Abschnitte (for nested lists and sections)
+\input{/nd_language_ai_project/src/nd_language_ai/formal/computer/programming/tex/latex/code_clips/deep_structure.tex}
+
+\title{Drehbuchszene (Screenplay Scene)}
+\date{}
+\author{Mohammad Rahmani}
+
+\begin{document}
+   \maketitle
+
+
+
+   % Eine Datei entspricht einer Szene. Bei einem Wechsel von Ort oder
+   % Zeit beginnt in der Regel eine neue Szene.
+   % (One file represents one scene. A change of location or time generally starts a new scene.)
+   % Die Szenennummer ist in einer Lese- oder Entwurfsfassung optional.
+   % (Scene numbering is optional in a reading or draft version.)
+   % Szenennummer (Scene Number):
+   % Sequenz / Akt (nur zur internen Planung) (Sequence / Act, for internal planning only):
+
+   \section{Szenenkopf (Scene Heading)}
+      % INNEN oder AUSSEN -- SCHAUPLATZ -- TAGESZEIT (INTERIOR or EXTERIOR -- LOCATION -- TIME OF DAY)
+      % Beispielstruktur: INNEN. [ORT] -- [TAG/NACHT]
+      % (Example format: INT. [LOCATION] -- [DAY/NIGHT])
+      \textbf{[INNEN/AUSSEN (INT./EXT.)]. [SCHAUPLATZ (LOCATION)] -- [TAGESZEIT (TIME OF DAY)]}
+
+   \section{Handlung (Action)}
+      % Im Präsens schreiben. Nur beschreiben, was sichtbar oder hörbar ist.
+      % (Write in the present tense. Describe only what can be seen or heard.)
+      % Figuren, Umgebung, Bewegungen und relevante Geräusche beschreiben.
+      % (Describe characters, surroundings, movements and relevant sounds.)
+
+
+   \section{Dialog (Dialogue)}
+      % Diesen Figurenblock bei jedem Sprecherwechsel wiederholen.
+      % (Repeat this character block whenever the speaker changes.)
+      % Bei einer Szene ohne Dialog den gesamten Dialogabschnitt entfernen.
+      % (Remove the dialogue section if the scene has no dialogue.)
+      \begin{center}
+         \textbf{[FIGURENNAME (CHARACTER NAME)]}
+         % Optional: Zusatz zum Figurennamen (aus dem Off / Stimme aus dem Off).
+         % (Optional: character cue extension, e.g. off-screen (O.S.) or voice-over (V.O.).)
+      \end{center}
+
+      \begin{quote}
+         \textit{([Sprechweise oder kurze Spielanweisung, falls nötig] / [Parenthetical, if needed])}
+
+         % Gesprochener Text der Figur (Character's spoken dialogue):
+      \end{quote}
+
+      % Weitere Handlungen können zwischen den Dialogblöcken stehen.
+      % (Additional action can appear between dialogue blocks.)
+
+
+   \section{Übergang (Transition, optional)}
+      % Nur bei dramaturgischer Notwendigkeit angeben, z. B. SCHNITT,
+      % ÜBERBLENDUNG oder ABBLENDE. Sonst diesen Abschnitt weglassen.
+      % (Include only when dramatically necessary, e.g. CUT TO, DISSOLVE TO or FADE OUT. Otherwise omit.)
+
+
+   % Anmerkungen zur Planung (nicht Teil der eigentlichen Drehbuchszene):
+   % (Planning notes, not part of the screenplay scene itself):
+   % Dramaturgisches Ziel (Dramatic Objective):
+   % Konflikt (Conflict):
+   % Wendepunkt / Veränderung (Turning Point / Change):
+   % Anschluss an die folgende Szene (Continuity with the Next Scene):
+
+
+   \bibliographystyle{plainnat}
+   \bibliography{/home/donkarlo/Dropbox/repo/nd_shared_research/bibliography/bibliography.bib}
+\end{document}

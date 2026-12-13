@@ -24,6 +24,10 @@ class SettingsStorage(BaseSettingsStorage):
             self.templates_dir / "latex_document_beamer_template.tex"
         )
 
+        self.german_scenario_scene_template_path = (
+            self.templates_dir / "latex_document_german_scenario_scene_template.tex"
+        )
+
     def prepare(self) -> None:
         super().prepare()
         self._prepare_text(
@@ -41,6 +45,11 @@ class SettingsStorage(BaseSettingsStorage):
         self._prepare_text(
             self.beamer_document_template_path,
             self.defaults_root / "templates" / "latex_document_beamer_template.tex",
+        )
+
+        self._prepare_text(
+            self.german_scenario_scene_template_path,
+            self.defaults_root / "templates" / "latex_document_german_scenario_scene_template.tex",
         )
 
     @classmethod

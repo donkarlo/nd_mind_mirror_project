@@ -105,6 +105,7 @@ new_latex_file:
   templates:
     Article (standard): "templates/latex_document_article_template.tex"
     Beamer: "templates/latex_document_beamer_template.tex"
+    german_scenario_scene: "templates/latex_document_german_scenario_scene_template.tex"
 
 graphic:
   directory: "."

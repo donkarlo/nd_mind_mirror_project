@@ -56,3 +56,38 @@ def test_yaml_settings_fallback_uses_document_templates() -> None:
     fallback = source.split("if result:", 1)[1]
     assert "latex_preview_template.tex" not in fallback
     assert "latex_preview_beamer_template.tex" not in fallback
+
+
+def test_german_scenario_scene_template_preserves_default_and_is_registered():
+    label = "german_scenario_scene"
+    relative = "templates/latex_document_german_scenario_scene_template.tex"
+    data = yaml.safe_load(DEFAULT_SETTINGS.read_text(encoding="utf-8"))
+    assert data["new_latex_file"]["templates"][label] == relative
+    source = (DEFAULTS / relative).read_text(encoding="utf-8")
+    default = ARTICLE_DOCUMENT.read_text(encoding="utf-8")
+    for line in default.splitlines():
+        if line.startswith((r"\usepackage", r"\input", r"\usetikzlibrary", r"\usegdlibrary", r"\bibliographystyle", r"\bibliography")):
+            assert line in source
+    for section in ("Szenenkopf (Scene Heading)", "Handlung (Action)", "Dialog (Dialogue)", "Übergang (Transition, optional)"):
+        assert r"\section{" + section + "}" in source
+    assert "FIGURENNAME" in source
+    assert "Sprechweise" in source
+    assert "ND_MIND_MIRROR_CONTENT" not in source
+
+
+def test_german_scenario_scene_is_installed_and_available_in_picker(tmp_path):
+    from nd_mind_mirror.core.settings.storage.settings_storage import SettingsStorage
+    from nd_mind_mirror.core.settings.yaml.yaml_settings import YamlSettings
+
+    project = tmp_path / "project"
+    project.mkdir()
+    storage = SettingsStorage(project)
+    storage.legacy_data_root = tmp_path / "no_legacy"
+    storage.prepare()
+    templates = dict(YamlSettings(storage.settings_path).new_latex_file_templates)
+    path = templates["german_scenario_scene"]
+    assert path.is_file()
+    assert path.read_text(encoding="utf-8") == (DEFAULTS / "templates/latex_document_german_scenario_scene_template.tex").read_text(encoding="utf-8")
+    path.write_text("custom scene", encoding="utf-8")
+    storage.prepare()
+    assert path.read_text(encoding="utf-8") == "custom scene"

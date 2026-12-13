@@ -108,6 +108,12 @@ class YamlSettings(BaseYamlSettings):
                     "templates/latex_document_beamer_template.tex"
                 ),
             ),
+            (
+                "german_scenario_scene",
+                self._resolve_settings_relative_path(
+                    "templates/latex_document_german_scenario_scene_template.tex"
+                ),
+            ),
         ]
 
     def preview_latex_profile_registry(self) -> LatexPreviewProfileRegistry:
