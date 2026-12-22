@@ -16,15 +16,16 @@ struct TikZInlineLabelEditor: View {
     @State private var committed = false
 
     var body: some View {
-        TextField("", text: $text)
+        TextEditor(text: $text)
+            .scrollContentBackground(.hidden)
             .textFieldStyle(.plain)
             .font(font)
             .foregroundStyle(textColor)
             .multilineTextAlignment(.center)
             .padding(.horizontal, 4)
             .frame(
-                width: max(width, 36),
-                height: max(height, 26)
+                width: max(width, 44),
+                height: max(height, 36)
             )
             .background(backgroundColor)
             .clipShape(
@@ -34,8 +35,6 @@ struct TikZInlineLabelEditor: View {
                 )
             )
             .focused($focused)
-            .submitLabel(.done)
-            .onSubmit(commitOnce)
             .onChange(of: focused) { _, isFocused in
                 if !isFocused {
                     commitOnce()

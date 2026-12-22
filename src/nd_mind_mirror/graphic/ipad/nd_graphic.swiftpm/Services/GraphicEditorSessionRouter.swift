@@ -146,6 +146,15 @@ final class GraphicEditorSessionRouter: ObservableObject {
         tikzStatus = "Rendering TikZ…"
     }
 
+    func applyExternalTikZSource(path: String?, source: String?) {
+        guard let path, path == tikzPath, let source else { return }
+        tikzSourceSyncScheduler.cancel()
+        latestRevision = 0
+        tikzSource = source
+        editHistory?.setCurrentTikZ(path: path, source: source)
+        tikzStatus = "Desktop update — \(path)"
+    }
+
     func applyTikZResponse(
         path: String?,
         source: String?,

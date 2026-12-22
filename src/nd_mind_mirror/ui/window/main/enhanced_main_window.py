@@ -29,6 +29,9 @@ from nd_mind_mirror.ui.window.main.structure_source_rewrite_controller import (
 from nd_mind_mirror.ui.window.main.tikz.tikz_live_refresh_controller import (
     TikZLiveRefreshController,
 )
+from nd_mind_mirror.ui.window.main.tikz.tikz_desktop_open_event_controller import (
+    TikZDesktopOpenEventController,
+)
 from nd_mind_mirror.ui.window.main.tikz_update_event_controller import (
     TikZUpdateEventController,
 )
@@ -72,6 +75,13 @@ class EnhancedMainWindow(BaseEnhancedMainWindow):
         )
         self._tikz_update_event_controller.updated.connect(
             self._on_tikz_source_updated
+        )
+        self._tikz_desktop_open_event_controller = TikZDesktopOpenEventController(
+            workspace_root,
+            self,
+        )
+        self._tikz_desktop_open_event_controller.requested.connect(
+            self._edit_tikz_from_navigator
         )
 
         self._pending_tikz_idle_paths: set[Path] = set()

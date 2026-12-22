@@ -56,7 +56,10 @@ struct TikZEdgeView: View {
                     textColor: edge.textColor.color,
                     font: .caption2,
                     width: min(max(canvasSize.width * 0.24, 96), 220),
-                    height: 30,
+                    height: max(
+                        36,
+                        CGFloat(editingLabel.wrappedValue.components(separatedBy: "\n").count) * 22
+                    ),
                     backgroundColor: Color(uiColor: .systemBackground)
                         .opacity(0.94),
                     onCommit: onCommitLabel
@@ -66,6 +69,7 @@ struct TikZEdgeView: View {
             } else if !edge.label.isEmpty {
                 Text(edge.label)
                     .font(.caption2)
+                    .multilineTextAlignment(.center)
                     .foregroundStyle(edge.textColor.color)
                     .padding(.horizontal, 4)
                     .padding(.vertical, 2)

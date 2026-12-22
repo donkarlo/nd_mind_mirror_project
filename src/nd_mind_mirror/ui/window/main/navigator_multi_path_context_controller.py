@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 from nd_mind_mirror.ui.window.main.navigator_context_controller import (
     NavigatorContextController,
 )
+from nd_mind_mirror.graphic.tikz.tikz_document_manager import TikZDocumentManager
 from nd_mind_mirror.ui.menu.context_menu_presenter import ContextMenuPresenter
 from nd_mind_mirror.ui.input.navigator_clipboard_key_event_filter import (
     NavigatorClipboardKeyEventFilter,
@@ -105,6 +106,11 @@ class NavigatorMultiPathContextController(NavigatorContextController):
             edit_ipad = open_menu.addAction("Edit image in iPad…")
             edit_ipad.triggered.connect(
                 lambda: self._panel.graphic_edit_requested.emit(str(path.resolve()))
+            )
+        if TikZDocumentManager.is_tikz_file(path):
+            edit_desktop = open_menu.addAction("Edit TikZ in Desktop…")
+            edit_desktop.triggered.connect(
+                lambda: self._panel.tikz_edit_requested.emit(str(path.resolve()))
             )
         if path.is_file() and self._pin_callback is not None:
             pin_action = open_menu.addAction("Pin File in Tabs")
@@ -202,6 +208,13 @@ class NavigatorMultiPathContextController(NavigatorContextController):
             edit_ipad = open_menu.addAction("Edit image in iPad…")
             edit_ipad.triggered.connect(
                 lambda: self._panel.graphic_edit_requested.emit(
+                    str(path.expanduser().resolve())
+                )
+            )
+        if TikZDocumentManager.is_tikz_file(path):
+            edit_desktop = open_menu.addAction("Edit TikZ in Desktop…")
+            edit_desktop.triggered.connect(
+                lambda: self._panel.tikz_edit_requested.emit(
                     str(path.expanduser().resolve())
                 )
             )

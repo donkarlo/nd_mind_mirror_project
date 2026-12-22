@@ -134,19 +134,34 @@ enum TikZSourceEditor {
     static func updateNodeLabel(
         named name: String,
         label: String,
+        minimumSize: CGSize? = nil,
         in source: String
     ) -> String {
         replacingNode(
             named: name,
             in: source
         ) {
-            options,
+            rawOptions,
             nodeName,
             x,
             y,
             _
             in
-            "\\node\(options.isEmpty ? "" : "[\(options)]") "
+            var options = TikZOptionList(rawOptions)
+            if let minimumSize {
+                options.setValue(
+                    "\(mapper.number(Double(max(minimumSize.width, 0.2))))cm",
+                    for: "minimum width"
+                )
+                options.setValue(
+                    "\(mapper.number(Double(max(minimumSize.height, 0.2))))cm",
+                    for: "minimum height"
+                )
+            }
+            if label.contains("\n") && options.value(for: "align") == nil {
+                options.setValue("center", for: "align")
+            }
+            return "\\node\(options.serialized.isEmpty ? "" : "[\(options.serialized)]") "
                 + "(\(nodeName)) at (\(x),\(y)) "
                 + "{\(escape(label))};"
         }
@@ -589,7 +604,8 @@ enum TikZSourceEditor {
         guard !label.isEmpty else {
             return ""
         }
-        return " node[midway, fill=white, inner sep=1pt, text=\(textColor.tikzValue)] "
+        let alignment = label.contains("\n") ? ", align=center" : ""
+        return " node[midway, fill=white, inner sep=1pt, text=\(textColor.tikzValue)\(alignment)] "
             + "{\(escape(label))}"
     }
 
@@ -1046,6 +1062,10 @@ enum TikZSourceEditor {
             if character == "\\" {
                 result.append(character)
                 escaping = true
+                continue
+            }
+            if character == "\n" {
+                result.append("\\\\")
                 continue
             }
             switch character {

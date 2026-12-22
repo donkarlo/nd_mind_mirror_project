@@ -1,19 +1,31 @@
 // Geometry helpers shared by TikZ rendering, selection handles, and connectors.
 
 import CoreGraphics
+import UIKit
 
 struct TikZNodeGeometry {
     private let mapper = TikZCoordinateMapper()
 
-    func rect(for node: TikZNode, in canvasSize: CGSize) -> CGRect {
+    func rect(
+        for node: TikZNode,
+        labelOverride: String? = nil,
+        in canvasSize: CGSize
+    ) -> CGRect {
         let center = mapper.viewPoint(for: node.position, in: canvasSize)
+        let label = labelOverride ?? node.label
+        let fitted = fittedTikZSize(
+            for: label,
+            shape: node.shape,
+            currentSize: CGSize(width: node.width, height: node.height),
+            in: canvasSize
+        )
         var size = mapper.viewSize(
-            width: node.width,
-            height: node.height,
+            width: fitted.width,
+            height: fitted.height,
             in: canvasSize
         )
         if node.shape == .circle {
-            let diameter = min(size.width, size.height)
+            let diameter = max(size.width, size.height)
             size = CGSize(width: diameter, height: diameter)
         }
         return CGRect(
@@ -21,6 +33,38 @@ struct TikZNodeGeometry {
             y: center.y - size.height / 2,
             width: size.width,
             height: size.height
+        )
+    }
+
+    func fittedTikZSize(
+        for text: String,
+        shape: TikZNodeShape,
+        currentSize: CGSize = .zero,
+        in canvasSize: CGSize
+    ) -> CGSize {
+        guard !text.isEmpty else { return currentSize }
+        let font = UIFont.systemFont(ofSize: 12)
+        let lines = text.components(separatedBy: "\n")
+        let textWidth = lines.map {
+            ($0 as NSString).size(withAttributes: [.font: font]).width
+        }.max() ?? 0
+        var width = (textWidth + 26) / max(canvasSize.width, 1)
+            * CGFloat(mapper.logicalWidth(in: canvasSize))
+        var height = (font.lineHeight * CGFloat(lines.count) + 18)
+            / max(canvasSize.height, 1)
+            * CGFloat(mapper.logicalHeight(in: canvasSize))
+        if shape == .triangle {
+            width *= 1.25
+            height *= 1.2
+        }
+        if shape == .circle {
+            let diameter = max(width, height)
+            width = diameter
+            height = diameter
+        }
+        return CGSize(
+            width: max(currentSize.width, width),
+            height: max(currentSize.height, height)
         )
     }
 

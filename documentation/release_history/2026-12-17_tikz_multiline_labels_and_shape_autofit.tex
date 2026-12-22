@@ -1,0 +1,54 @@
+\documentclass[a4paper]{article}
+
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{minted}
+\usepackage{multirow}
+\usepackage{float}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{todonotes}
+\usepackage{forest}
+\usepackage{xstring}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{xparse}
+\usepackage{natbib}
+\usepackage{adjustbox}
+\usepackage[active,tightpage]{preview}
+
+\PreviewBorder=4pt
+
+\usetikzlibrary{graphs,graphdrawing,arrows.meta,positioning,calc,fit,shapes.geometric}
+\usegdlibrary{layered}
+
+% for external graphviz
+\input{/nd_language_ai_project/src/nd_language_ai/formal/computer/programming/tex/latex/code_clips/external_graphviz.tex}
+
+% for tags
+\input{/nd_language_ai_project/src/nd_language_ai/formal/computer/programming/tex/latex/part/control_sequence/kind/semtag/semtag.tex}
+
+% for links
+\input{/nd_language_ai_project/src/nd_language_ai/formal/computer/programming/tex/latex/code_clips/seehere.tex}
+
+% for nested lists and sections
+\input{/nd_language_ai_project/src/nd_language_ai/formal/computer/programming/tex/latex/code_clips/deep_structure.tex}
+
+\title{TikZ Multiline Labels and Shape Auto Fit}
+\date{2026-12-17}
+\author{Mohammad Rahmani}
+
+\begin{document}
+   \maketitle
+
+   \begin{preview}
+      TikZ node and connector labels now accept explicit line breaks on both iPad and Ubuntu. Ubuntu edits labels directly on the canvas: double-click a shape or connector label, use Ctrl+Enter to insert a line break, and press Enter to finish. The iPad uses its multiline inline text editor and writes the same line-break representation to canonical TikZ source.
+
+      Node shapes automatically expand to fit their label text on both platforms. This sizing also applies while editing an iPad label and is persisted to source when editing is committed. Connector label editing leaves connector routing and shape geometry untouched; connectors do not auto-fit.
+
+      Fixed a desktop open failure for connector-bearing documents. The connector hit item is a graphics item rather than a QObject, so double-click editing now uses a direct callback instead of a Qt signal.
+   \end{preview}
+
+   \bibliographystyle{plainnat}
+   \bibliography{/nd_shared_research/bibliography/bibliography.bib}
+\end{document}

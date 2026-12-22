@@ -168,8 +168,12 @@ class TikZRenderer:
 
     @staticmethod
     def _with_render_canvas(source: str) -> str:
-        """Give iPad and renderer the same 16x11 logical TikZ coordinate canvas."""
-        marker = "\\path[use as bounding box] (0,0) rectangle (16,11);\n"
+        """Give the renderer the source-backed logical TikZ canvas bounds."""
+        canvas = TikZCanvasGeometry.from_source(source)
+        marker = (
+            "\\path[use as bounding box] (0,0) rectangle "
+            f"({canvas.logical_width:g},{canvas.logical_height:g});\n"
+        )
         begin = "\\begin{tikzpicture}"
         if begin in source:
             index = source.find(begin) + len(begin)

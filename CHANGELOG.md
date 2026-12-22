@@ -6,6 +6,25 @@ The project version in `pyproject.toml` is currently `0.31.10`. Until a version 
 
 ## [Unreleased]
 
+### 2026-12-18
+
+#### Added
+- Ubuntu TikZ shapes now show a dedicated blue move handle, matching the iPad selection overlay.
+- Dragging a blue connection point reuses the most recently selected Straight, Curve, or Polyline connector style.
+- Auto Layout on iPad and Ubuntu expands a TikZ canvas only when laid-out node bounds exceed its current size, and persists the new canvas metadata.
+
+#### Changed
+- TikZ coordinate mapping, source previews, and bridge rendering honor expanded canvas dimensions while preserving node sizes.
+
+### 2026-12-17
+
+#### Added
+- Multiline TikZ labels on iPad and Ubuntu, with in-place desktop editing and Ctrl+Enter line breaks.
+- Automatic shape sizing to fit node labels while preserving connector geometry and connector size.
+
+#### Fixed
+- Desktop connector hit items now route double-click editing through a callback supported by Qt graphics items, so a connector-bearing TikZ file opened from nd_planning no longer fails while building its desktop canvas.
+
 ### 2026-08-23
 
 #### Added

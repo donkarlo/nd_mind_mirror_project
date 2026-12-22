@@ -11,7 +11,11 @@ struct TikZNodeView: View {
     private let nodeGeometry = TikZNodeGeometry()
 
     var body: some View {
-        let rect = nodeGeometry.rect(for: node, in: canvasSize)
+        let rect = nodeGeometry.rect(
+            for: node,
+            labelOverride: editingLabel?.wrappedValue,
+            in: canvasSize
+        )
         let center = CGPoint(x: rect.midX, y: rect.midY)
         let size = rect.size
 
@@ -37,9 +41,9 @@ struct TikZNodeView: View {
                 Text(node.label)
                     .font(.caption)
                     .foregroundStyle(node.textColor.color)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.6)
-                    .padding(4)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(8)
                     .frame(width: size.width, height: size.height)
                     .position(x: center.x, y: center.y)
                     .allowsHitTesting(false)

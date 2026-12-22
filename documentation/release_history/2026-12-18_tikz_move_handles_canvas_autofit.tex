@@ -1,0 +1,52 @@
+\documentclass[a4paper]{article}
+
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{minted}
+\usepackage{multirow}
+\usepackage{float}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{todonotes}
+\usepackage{forest}
+\usepackage{xstring}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{xparse}
+\usepackage{natbib}
+\usepackage{adjustbox}
+\usepackage[active,tightpage]{preview}
+
+\PreviewBorder=4pt
+
+\usetikzlibrary{graphs,graphdrawing,arrows.meta,positioning,calc,fit,shapes.geometric}
+\usegdlibrary{layered}
+
+% for external graphviz
+\input{/nd_language_ai_project/src/nd_language_ai/formal/computer/programming/tex/latex/code_clips/external_graphviz.tex}
+
+% for tags
+\input{/nd_language_ai_project/src/nd_language_ai/formal/computer/programming/tex/latex/part/control_sequence/kind/semtag/semtag.tex}
+
+% for links
+\input{/nd_language_ai_project/src/nd_language_ai/formal/computer/programming/tex/latex/code_clips/seehere.tex}
+
+% for nested lists and sections
+\input{/nd_language_ai_project/src/nd_language_ai/formal/computer/programming/tex/latex/code_clips/deep_structure.tex}
+
+\title{TikZ Move Handles and Auto Canvas Expansion}
+\date{2026-12-18}
+\author{Mohammad Rahmani}
+
+\begin{document}
+   \maketitle
+
+   \begin{preview}
+      The Ubuntu TikZ editor now displays a dedicated blue move handle on the selected shape, alongside its resize and connection handles. Dragging a blue connection point reuses the most recently selected Straight, Curve, or Polyline connector geometry.
+
+      TikZ Auto Layout now checks the bounds of all laid-out nodes on iPad and Ubuntu. If a node extends beyond the current canvas, the layout is shifted to keep its shapes inside and the canonical canvas metadata is enlarged as needed. If all shapes fit, the canvas keeps its existing dimensions. Expanded coordinates are honored by both editors and the Mind Mirror preview renderer while preserving each shape's physical size.
+   \end{preview}
+
+   \bibliographystyle{plainnat}
+   \bibliography{/nd_shared_research/bibliography/bibliography.bib}
+\end{document}

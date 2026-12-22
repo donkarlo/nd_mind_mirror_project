@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 from pathlib import Path
+import time
 from typing import Any
 
 from fastapi import Request
@@ -24,12 +25,17 @@ class UnifiedGraphicBridgeServer(PathAwareGraphicBridgeServer):
         self.tikz_request_path = (
             self.workspace / ".nd_mind_mirror" / "tikz_open_request.json"
         )
+        self.tikz_desktop_open_event_path = (
+            self.workspace / ".nd_mind_mirror"
+            / "tikz_desktop_open_event.json"
+        )
         self._tikz_renderer = TikZRenderer(self.workspace)
         self._tikz_open_request_task: asyncio.Task[None] | None = None
         self._tikz_render_tasks: set[asyncio.Task[None]] = set()
         self._last_seen_tikz_open_request_mtime_ns = 0
         self._last_delivered_tikz_open_request_mtime_ns = 0
         self.app.post("/open-tikz")(self.http_open_tikz)
+        self.app.post("/sync-tikz")(self.http_sync_tikz)
 
     async def startup(self) -> None:
         """Start shared transports while preserving the newest durable TikZ request."""
@@ -62,11 +68,13 @@ class UnifiedGraphicBridgeServer(PathAwareGraphicBridgeServer):
         await super().shutdown()
 
     async def http_open_tikz(self, request: Request) -> dict[str, object]:
-        """Open one canonical TikZ child in the already-connected iPad app."""
+        """Route one canonical TikZ open request to desktop and connected iPad."""
         if not self._authorized(request.query_params.get("token", "")):
             return {"ok": False, "error": "Invalid token"}
         payload = await request.json()
         path = self._resolve_tikz(str(payload.get("path", "")))
+        relative_path = path.relative_to(self.workspace).as_posix()
+        self._write_tikz_desktop_open_event(relative_path)
         request_mtime = self._tikz_open_request_mtime_ns()
         self._last_seen_tikz_open_request_mtime_ns = max(
             self._last_seen_tikz_open_request_mtime_ns,
@@ -81,6 +89,36 @@ class UnifiedGraphicBridgeServer(PathAwareGraphicBridgeServer):
         self._log_event(f"Queued TikZ iPad open request path={path}")
         return {"ok": True, "path": path.relative_to(self.workspace).as_posix()}
 
+    async def http_sync_tikz(self, request: Request) -> dict[str, object]:
+        """Refresh an open iPad TikZ canvas from its already-saved canonical source."""
+        if not self._authorized(request.query_params.get("token", "")):
+            return {"ok": False, "error": "Invalid token"}
+        payload = await request.json()
+        path = self._resolve_tikz(str(payload.get("path", "")))
+        source = str(payload.get("source", ""))
+        if "\\begin{tikzpicture}" not in source:
+            return {"ok": False, "error": "TikZ source is invalid"}
+        if path.read_text(encoding="utf-8") != source:
+            return {"ok": False, "error": "Canonical TikZ source changed before synchronization"}
+        relative = path.relative_to(self.workspace).as_posix()
+        event_writer = getattr(self, "_write_tikz_update_event", None)
+        if callable(event_writer):
+            event_writer(relative, 0)
+        for writer in tuple(self.tcp_clients):
+            try:
+                await self._send_tcp(writer, {
+                    "type": "tikz_sync",
+                    "path": relative,
+                    "source": source,
+                    "message": f"Desktop update — {relative}",
+                })
+            except Exception as exc:
+                self._log_event(
+                    f"Could not synchronize desktop TikZ update path={path}: "
+                    f"{type(exc).__name__}: {exc}"
+                )
+        return {"ok": True, "path": relative, "connected": bool(self.tcp_clients)}
+
     async def _deliver_pending_reverse_request(self, writer) -> None:
         """Route reverse reconnect delivery through the shared healthy TCP session."""
         await self._deliver_latest_pending_editor_request(writer)
@@ -92,7 +130,11 @@ class UnifiedGraphicBridgeServer(PathAwareGraphicBridgeServer):
             relative = str(payload.get("path", ""))
             if Path(relative).suffix.lower() in {".tex", ".tikz"}:
                 try:
-                    await self._send_tikz_open(writer, self._resolve_tikz(relative))
+                    path = self._resolve_tikz(relative)
+                    self._write_tikz_desktop_open_event(
+                        path.relative_to(self.workspace).as_posix()
+                    )
+                    await self._send_tikz_open(writer, path)
                 except (OSError, ValueError):
                     await self._send_tcp(writer, {
                         "type": "error", "message": "Recent graphic is no longer available",
@@ -106,6 +148,20 @@ class UnifiedGraphicBridgeServer(PathAwareGraphicBridgeServer):
             await self._send_tikz_render(writer, path)
             return
         await super()._handle_tcp(writer, payload)
+
+    def _write_tikz_desktop_open_event(self, relative_path: str) -> None:
+        """Publish a canonical TikZ open request for the desktop event watcher."""
+        self.tikz_desktop_open_event_path.parent.mkdir(
+            parents=True,
+            exist_ok=True,
+        )
+        payload = {
+            "path": relative_path,
+            "requested_at_ns": time.time_ns(),
+        }
+        temporary = self.tikz_desktop_open_event_path.with_suffix(".tmp")
+        temporary.write_text(json.dumps(payload), encoding="utf-8")
+        temporary.replace(self.tikz_desktop_open_event_path)
 
     async def _update_tikz(self, writer, payload: dict[str, Any]) -> None:
         """Atomically save canonical TikZ source and return its refreshed preview."""

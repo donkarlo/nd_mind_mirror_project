@@ -32,16 +32,26 @@ class TikZCanvasGeometry:
         return cls(pixel_width=cls.DEFAULT_WIDTH, pixel_height=cls.DEFAULT_HEIGHT)
 
     @classmethod
+    def update_source_size(cls, source: str, width: int, height: int) -> str:
+        """Store an expanded canvas size in canonical source metadata."""
+        marker = f"% nd_mind_mirror_canvas: {max(width, 64)}x{max(height, 64)}"
+        if cls._MARKER.search(source):
+            return cls._MARKER.sub(marker, source, count=1)
+        return marker + "\n" + source
+
+    @classmethod
     def from_marker(cls, source: str) -> "TikZCanvasGeometry | None":
         """Return explicit source-backed geometry without guessing for generic TikZ."""
         match = cls._MARKER.search(source)
         if match is None:
             return None
-        width = max(int(match.group(1)), 64)
-        height = max(int(match.group(2)), 64)
-        largest = max(width, height)
-        if largest > cls.MAX_DIMENSION:
-            scale = cls.MAX_DIMENSION / float(largest)
-            width = max(int(round(width * scale)), 64)
-            height = max(int(round(height * scale)), 64)
-        return cls(pixel_width=width, pixel_height=height)
+        source_width = max(int(match.group(1)), 64)
+        source_height = max(int(match.group(2)), 64)
+        logical_width = 16.0 * source_width / cls.DEFAULT_WIDTH
+        logical_height = 11.0 * source_height / cls.DEFAULT_HEIGHT
+        return cls(
+            pixel_width=source_width,
+            pixel_height=source_height,
+            logical_width=logical_width,
+            logical_height=logical_height,
+        )

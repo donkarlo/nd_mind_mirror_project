@@ -1,4 +1,4 @@
-// Compact graph layouts based on actual node dimensions, never canvas width.
+// Compact graph layouts based on actual node dimensions and canvas bounds.
 
 import CoreGraphics
 import Foundation
@@ -9,13 +9,20 @@ final class TikZAutoLayoutService {
 
     func positions(
         for graph: TikZGraph,
-        direction: TikZAutoLayoutDirection = .topToBottom
+        direction: TikZAutoLayoutDirection = .topToBottom,
+        canvasSize: CGSize = TikZCanvasMetadata.defaultSize
     ) -> [String: CGPoint] {
         guard !graph.nodes.isEmpty else { return [:] }
+        let canvasWidth = 16.0 * Double(canvasSize.width / TikZCanvasMetadata.defaultSize.width)
+        let canvasHeight = 11.0 * Double(canvasSize.height / TikZCanvasMetadata.defaultSize.height)
         let names = graph.nodes.map(\.name).sorted()
         let groups = layerGroups(graph: graph, names: names)
         guard let groups else {
-            return circularPositions(for: graph.nodes)
+            return circularPositions(
+                for: graph.nodes,
+                canvasWidth: canvasWidth,
+                canvasHeight: canvasHeight
+            )
         }
 
         let horizontalDirections: Set<TikZAutoLayoutDirection> = [
@@ -35,8 +42,8 @@ final class TikZAutoLayoutService {
         let primaryGap = horizontal ? horizontalGap : verticalGap
         let totalPrimary = primarySizes.reduce(0, +)
             + Double(max(levels.count - 1, 0)) * primaryGap
-        let mainCenter = horizontal ? 8.0 : 5.5
-        let crossCenter = horizontal ? 5.5 : 8.0
+        let mainCenter = horizontal ? canvasWidth / 2 : canvasHeight / 2
+        let crossCenter = horizontal ? canvasHeight / 2 : canvasWidth / 2
         let crossGap = horizontal ? verticalGap : horizontalGap
         let crossSizes = byName.mapValues { node in
             horizontal ? max(node.height, 0.2) : max(node.width, 0.2)
@@ -44,7 +51,7 @@ final class TikZAutoLayoutService {
         let forest = TikZForestLayout(graph: graph, names: names, sizes: crossSizes)
         let crossPositions = forest.positions(
             preferredGap: crossGap,
-            availableSpan: horizontal ? 11 : 16
+            availableSpan: horizontal ? canvasHeight : canvasWidth
         )
         let orderedGroups = parentOrderedGroups(graph: graph, groups: groups)
         var primaryCursor = -totalPrimary / 2
@@ -71,7 +78,7 @@ final class TikZAutoLayoutService {
                 // Vertical layers are ordered in view coordinates, hence inverted
                 // on TikZ's upward-positive Y axis.
                 result[name] = horizontal
-                    ? CGPoint(x: primary, y: crossCenter * 2 - cross)
+                    ? CGPoint(x: primary, y: canvasHeight - cross)
                     : CGPoint(x: cross, y: primary)
                 crossCursor += crossSizes[memberIndex] + crossGap
             }
@@ -145,10 +152,15 @@ final class TikZAutoLayoutService {
         return groups
     }
 
-    private func circularPositions(for nodes: [TikZNode]) -> [String: CGPoint] {
+    private func circularPositions(
+        for nodes: [TikZNode],
+        canvasWidth: Double,
+        canvasHeight: Double
+    ) -> [String: CGPoint] {
         let ordered = nodes.sorted { $0.name < $1.name }
+        let center = CGPoint(x: canvasWidth / 2, y: canvasHeight / 2)
         guard ordered.count > 1 else {
-            return [ordered[0].name: CGPoint(x: 8, y: 5.5)]
+            return [ordered[0].name: center]
         }
         let largest = ordered.map { max($0.width, $0.height) }.max() ?? 1
         let circumference = Double(ordered.count) * (largest + horizontalGap)
@@ -158,8 +170,8 @@ final class TikZAutoLayoutService {
             let angle = Double(index) * 2 * Double.pi / Double(ordered.count)
                 - Double.pi / 2
             result[node.name] = CGPoint(
-                x: 8 + radius * cos(angle),
-                y: 5.5 + radius * sin(angle)
+                x: center.x + radius * cos(angle),
+                y: center.y + radius * sin(angle)
             )
         }
         return result

@@ -49,6 +49,7 @@ class FileSystemPanel(Panel):
     path_deleted = Signal(str)
     path_created = Signal(str)
     graphic_edit_requested = Signal(str)
+    tikz_edit_requested = Signal(str)
 
     def __init__(self, parent=None) -> None:
         super().__init__("File System", parent)

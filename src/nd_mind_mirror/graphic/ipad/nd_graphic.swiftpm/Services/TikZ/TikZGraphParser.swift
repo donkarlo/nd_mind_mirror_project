@@ -65,8 +65,8 @@ enum TikZGraphParser {
                 let name = nsSource.substring(
                     with: match.range(at: 2)
                 )
-                let label = nsSource.substring(
-                    with: match.range(at: 5)
+                let label = decodeLabel(
+                    nsSource.substring(with: match.range(at: 5))
                 )
                 let shape: TikZNodeShape
                 if options.containsFlag("regular polygon")
@@ -428,11 +428,12 @@ enum TikZGraphParser {
 
         let nsBody = pathBody as NSString
         return (
-            capture(
+            decodeLabel(capture(
                 match,
                 index: 2,
                 source: nsBody
-            ),
+            )),
+
             TikZOptionList(
                 capture(
                     match,
@@ -441,6 +442,10 @@ enum TikZGraphParser {
                 )
             )
         )
+    }
+
+    private static func decodeLabel(_ raw: String) -> String {
+        raw.replacingOccurrences(of: "\\\\", with: "\n")
     }
 
     private static func optionMeasurement(

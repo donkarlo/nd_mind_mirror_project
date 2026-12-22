@@ -9,10 +9,10 @@ enum TikZRoundShapeGeometry {
 
     static func shape(for size: CGSize, on canvas: CGSize) -> TikZNodeShape {
         let renderedWidth = max(
-            Double(size.width) / mapper.canvasWidth * Double(canvas.width), 1
+            Double(size.width) / mapper.logicalWidth(in: canvas) * Double(canvas.width), 1
         )
         let renderedHeight = max(
-            Double(size.height) / mapper.canvasHeight * Double(canvas.height), 1
+            Double(size.height) / mapper.logicalHeight(in: canvas) * Double(canvas.height), 1
         )
         let difference = abs(renderedWidth - renderedHeight)
         return difference <= max(renderedWidth, renderedHeight) * circleTolerance

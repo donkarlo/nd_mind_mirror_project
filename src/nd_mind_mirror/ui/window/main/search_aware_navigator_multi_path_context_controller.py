@@ -12,6 +12,7 @@ from nd_mind_mirror.core.clipboard.file_clipboard_mime_data_controller import (
 from nd_mind_mirror.ui.window.main.navigator_multi_path_context_controller import (
     NavigatorMultiPathContextController,
 )
+from nd_mind_mirror.graphic.tikz.tikz_document_manager import TikZDocumentManager
 
 
 class SearchAwareNavigatorMultiPathContextController(
@@ -218,6 +219,14 @@ class SearchAwareNavigatorMultiPathContextController(
             edit_ipad = open_menu.addAction("Edit image in iPad…")
             edit_ipad.triggered.connect(
                 lambda: self._panel.graphic_edit_requested.emit(
+                    str(path.expanduser().resolve())
+                )
+            )
+
+        if TikZDocumentManager.is_tikz_file(path):
+            edit_desktop = open_menu.addAction("Edit TikZ in Desktop…")
+            edit_desktop.triggered.connect(
+                lambda: self._panel.tikz_edit_requested.emit(
                     str(path.expanduser().resolve())
                 )
             )

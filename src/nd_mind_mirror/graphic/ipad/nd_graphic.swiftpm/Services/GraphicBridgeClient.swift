@@ -572,6 +572,12 @@ final class GraphicBridgeClient: ObservableObject {
                     message: message.message
                 )
                 status = "TikZ — \(path)"
+            case "tikz_sync":
+                GraphicEditorSessionRouter.shared.applyExternalTikZSource(
+                    path: message.path,
+                    source: message.source
+                )
+                status = message.message ?? "TikZ updated from desktop"
             case "tikz_saved", "tikz_updated", "tikz_rendered":
                 GraphicEditorSessionRouter.shared.applyTikZResponse(
                     path: message.path,

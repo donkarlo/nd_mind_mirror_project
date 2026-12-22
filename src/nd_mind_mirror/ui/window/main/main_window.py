@@ -46,6 +46,10 @@ from nd_mind_mirror.graphic.core.bridge_notifier import GraphicBridgeNotifier
 from nd_mind_mirror.graphic.core.bridge_process_manager import (
     GraphicBridgeProcessManager,
 )
+from nd_mind_mirror.graphic.tikz.tikz_document_manager import TikZDocumentManager
+from nd_mind_mirror.graphic.tikz.desktop.tikz_desktop_editor_window import (
+    TikZDesktopEditorWindow,
+)
 from nd_mind_mirror.core.settings.yaml.yaml_settings import YamlSettings
 from nd_mind_mirror.core.workspace.path.path_reference_updater import (
     PathReferenceUpdater,
@@ -104,6 +108,7 @@ class MainWindow(Window):
         self._graphic_dependency_resolver = GraphicDependencyResolver()
         self._graphic_update_event_signature: tuple[int, int] | None = None
         self._recent_file_paths: list[Path] = []
+        self._desktop_tikz_editors: dict[Path, TikZDesktopEditorWindow] = {}
         self._deferred_window_rect: tuple[int, int, int, int] | None = None
         self._deferred_window_maximized = False
         self._deferred_main_splitter_sizes: list[int] | None = None
@@ -571,6 +576,9 @@ class MainWindow(Window):
         )
         self._file_system_panel.graphic_edit_requested.connect(
             self._edit_graphic_from_navigator
+        )
+        self._file_system_panel.tikz_edit_requested.connect(
+            self._edit_tikz_from_navigator
         )
         self._structure_panel.line_activated.connect(
             self._editor_panel.go_to_line
@@ -1205,6 +1213,40 @@ class MainWindow(Window):
         # is busy, so continuous drawing no longer starts a compile per stroke.
         if self._preview_enabled:
             self._graphic_preview_refresh_timer.start()
+
+    def _edit_tikz_from_navigator(self, path_text: str) -> None:
+        """Open a standalone source-backed TikZ file in its own desktop canvas."""
+        try:
+            workspace = Path(self._app_settings.search_default_path).expanduser().resolve()
+            candidate = Path(path_text).expanduser()
+            path = (
+                candidate if candidate.is_absolute() else workspace / candidate
+            ).resolve()
+            path.relative_to(workspace)
+            if not TikZDocumentManager.is_tikz_file(path):
+                raise ValueError("The selected file does not contain a TikZ picture.")
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Edit TikZ in Desktop", str(exc))
+            return
+
+        editor = self._desktop_tikz_editors.get(path)
+        if editor is None:
+            editor = TikZDesktopEditorWindow(
+                path,
+                workspace,
+                bridge_http_url=self._app_settings.graphic_bridge_http_url,
+                token=self._app_settings.graphic_bridge_token,
+                parent=self,
+            )
+            editor.destroyed.connect(
+                lambda _object=None, editor_path=path: self._desktop_tikz_editors.pop(
+                    editor_path, None
+                )
+            )
+            self._desktop_tikz_editors[path] = editor
+        editor.show()
+        editor.raise_()
+        editor.activateWindow()
 
     def _edit_graphic_from_navigator(self, path_text: str) -> None:
         """Open a managed .png/.ndgraphic selected in Navigator on the iPad."""

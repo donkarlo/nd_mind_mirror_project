@@ -817,6 +817,12 @@ struct TikZWorkspaceView: View {
                 TikZSourceEditor.updateNodeLabel(
                     named: node.name,
                     label: labelDraft,
+                    minimumSize: TikZNodeGeometry().fittedTikZSize(
+                        for: labelDraft,
+                        shape: node.shape,
+                        currentSize: CGSize(width: node.width, height: node.height),
+                        in: logicalCanvasSize
+                    ),
                     in: router.tikzSource
                 )
             )
@@ -896,14 +902,56 @@ struct TikZWorkspaceView: View {
         commitInlineLabelIfNeeded()
         let positions = layoutService.positions(
             for: graph,
-            direction: direction
+            direction: direction,
+            canvasSize: logicalCanvasSize
         )
-        router.updateTikZSource(
-            TikZSourceEditor.applyPositions(
-                positions,
-                to: router.tikzSource
+        guard !positions.isEmpty else {
+            clearSelection(resetTool: true, commitLabel: false)
+            return
+        }
+
+        let nodes = Dictionary(uniqueKeysWithValues: graph.nodes.map { ($0.name, $0) })
+        let margin = 0.3
+        let minX = positions.compactMap { name, point in
+            nodes[name].map { Double(point.x) - $0.width / 2 }
+        }.min() ?? 0
+        let minY = positions.compactMap { name, point in
+            nodes[name].map { Double(point.y) - $0.height / 2 }
+        }.min() ?? 0
+        let shiftX = CGFloat(max(margin - minX, 0))
+        let shiftY = CGFloat(max(margin - minY, 0))
+        let maxX = positions.compactMap { name, point in
+            nodes[name].map { Double(point.x) + $0.width / 2 + Double(shiftX) }
+        }.max() ?? 0
+        let maxY = positions.compactMap { name, point in
+            nodes[name].map { Double(point.y) + $0.height / 2 + Double(shiftY) }
+        }.max() ?? 0
+        let canvasWidth = 16.0 * Double(logicalCanvasSize.width / TikZCanvasMetadata.defaultSize.width)
+        let canvasHeight = 11.0 * Double(logicalCanvasSize.height / TikZCanvasMetadata.defaultSize.height)
+        let requiredWidth = max(canvasWidth, maxX + margin)
+        let requiredHeight = max(canvasHeight, maxY + margin)
+        var source = TikZSourceEditor.applyPositions(
+            positions.mapValues {
+                CGPoint(x: $0.x + shiftX, y: $0.y + shiftY)
+            },
+            to: router.tikzSource
+        )
+
+        if requiredWidth > canvasWidth || requiredHeight > canvasHeight {
+            let expandedSize = CGSize(
+                width: max(
+                    logicalCanvasSize.width,
+                    CGFloat(ceil(requiredWidth * Double(TikZCanvasMetadata.defaultSize.width) / 16))
+                ),
+                height: max(
+                    logicalCanvasSize.height,
+                    CGFloat(ceil(requiredHeight * Double(TikZCanvasMetadata.defaultSize.height) / 11))
+                )
             )
-        )
+            logicalCanvasSize = expandedSize
+            source = TikZCanvasMetadata.updating(source: source, size: expandedSize)
+        }
+        router.updateTikZSource(source)
         clearSelection(resetTool: true, commitLabel: false)
     }
 
